@@ -1,0 +1,1802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Architect3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            width: 100%;
+            height: 100vh;
+            background: #000;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            color: #fff;
+        }
+
+        #canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI Panels */
+        .ui-panel {
+            position: fixed;
+            backdrop-filter: blur(10px);
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 12px;
+            z-index: 100;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        #hud-top-left {
+            top: 10px;
+            left: 10px;
+            min-width: 200px;
+        }
+
+        #hud-block-bar {
+            bottom: 60px;
+            left: 10px;
+            right: 10px;
+            max-height: 80px;
+            overflow-y: auto;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        #command-input-container {
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 600px;
+        }
+
+        #command-input {
+            width: 100%;
+            padding: 8px 12px;
+            background: rgba(20, 20, 20, 0.9);
+            border: 2px solid rgba(100, 200, 255, 0.5);
+            border-radius: 4px;
+            color: #fff;
+            font-size: 12px;
+            outline: none;
+            display: none;
+        }
+
+        #command-input:focus {
+            border-color: rgba(100, 200, 255, 1);
+            box-shadow: 0 0 10px rgba(100, 200, 255, 0.3);
+        }
+
+        .command-feedback {
+            margin-top: 4px;
+            font-size: 11px;
+            color: #0f0;
+            min-height: 14px;
+        }
+
+        #schematic-panel {
+            top: 10px;
+            right: 10px;
+            max-width: 300px;
+            max-height: 80vh;
+            overflow-y: auto;
+            display: none;
+        }
+
+        #schematic-panel.active {
+            display: block;
+        }
+
+        .block-button {
+            width: 40px;
+            height: 40px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            background: rgba(50, 50, 50, 0.8);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.2s;
+        }
+
+        .block-button:hover {
+            border-color: rgba(255, 255, 255, 0.5);
+            background: rgba(100, 100, 100, 0.8);
+        }
+
+        .block-button.active {
+            border-color: rgba(100, 200, 255, 1);
+            background: rgba(100, 150, 200, 0.8);
+            box-shadow: 0 0 8px rgba(100, 200, 255, 0.5);
+        }
+
+        .block-button canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .block-button-label {
+            position: absolute;
+            bottom: -20px;
+            left: 0;
+            right: 0;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 2px;
+            text-align: center;
+            font-size: 10px;
+            opacity: 0;
+            transition: bottom 0.2s, opacity 0.2s;
+            pointer-events: none;
+        }
+
+        .block-button:hover .block-button-label {
+            bottom: -18px;
+            opacity: 1;
+        }
+
+        button {
+            padding: 6px 12px;
+            margin: 4px 2px;
+            background: rgba(100, 150, 200, 0.7);
+            border: 1px solid rgba(100, 200, 255, 0.5);
+            color: #fff;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: rgba(100, 150, 200, 1);
+            box-shadow: 0 0 8px rgba(100, 200, 255, 0.4);
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        .schematic-item {
+            background: rgba(50, 50, 50, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            padding: 8px;
+            margin: 6px 0;
+            font-size: 11px;
+        }
+
+        .schematic-item-name {
+            font-weight: bold;
+            margin-bottom: 4px;
+            color: #0f0;
+        }
+
+        .schematic-item-buttons {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+
+        .schematic-item-buttons button {
+            flex: 1;
+            min-width: 50px;
+            padding: 4px 6px;
+            margin: 0;
+            font-size: 10px;
+        }
+
+        .crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        .crosshair::before,
+        .crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.6);
+        }
+
+        .crosshair::before {
+            width: 2px;
+            height: 8px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .crosshair::after {
+            width: 8px;
+            height: 2px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .crosshair-dot {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        #fps-counter {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(100, 200, 255, 0.3);
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #0f0;
+            z-index: 50;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 200, 255, 0.4);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 200, 255, 0.7);
+        }
+    </style>
+</head>
+<body>
+    <div class="crosshair">
+        <div class="crosshair-dot"></div>
+    </div>
+
+    <div id="hud-top-left" class="ui-panel">
+        <div id="hud-block-info"></div>
+        <div id="hud-coords"></div>
+        <div id="hud-tool-status"></div>
+    </div>
+
+    <div id="hud-block-bar" class="ui-panel"></div>
+
+    <div id="command-input-container" class="ui-panel">
+        <input type="text" id="command-input" placeholder="Type command and press Enter (T to toggle, Esc to close)">
+        <div class="command-feedback" id="command-feedback"></div>
+    </div>
+
+    <div id="schematic-panel" class="ui-panel"></div>
+
+    <div id="fps-counter">FPS: 60</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ============================================================================
+        // 1. THREE.JS SETUP
+        // ============================================================================
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb);
+        scene.fog = new THREE.Fog(0x87ceeb, 200, 300);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(64, 40, 64);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFShadowShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // Lighting
+        const light = new THREE.DirectionalLight(0xffffff, 0.8);
+        light.position.set(100, 100, 100);
+        light.target.position.set(64, 0, 64);
+        light.castShadow = true;
+        light.shadow.mapSize.width = 2048;
+        light.shadow.mapSize.height = 2048;
+        light.shadow.camera.left = -150;
+        light.shadow.camera.right = 150;
+        light.shadow.camera.top = 150;
+        light.shadow.camera.bottom = -150;
+        light.shadow.camera.near = 0.1;
+        light.shadow.camera.far = 500;
+        scene.add(light);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+
+        // ============================================================================
+        // 2. BLOCK TEXTURE GENERATOR (50 BLOCKS)
+        // ============================================================================
+
+        const BLOCK_NAMES = [
+            'Air', 'Grass', 'Dirt', 'Stone', 'Stone Brick', 'Mossy Cobblestone', 
+            'Cobblestone', 'Gravel', 'Sand', 'Sandstone', 'Red Sand',
+            'Oak Planks', 'Spruce Planks', 'Birch Planks', 'Jungle Planks', 'Dark Oak Planks',
+            'Acacia Planks', 'Oak Log', 'Spruce Log', 'Birch Log', 'Leaves',
+            'Coal Ore', 'Iron Ore', 'Gold Ore', 'Diamond Ore', 'Emerald Ore',
+            'Lapis Lazuli', 'Redstone Ore', 'Nether Quartz', 'Nether Gold Ore', 'Ancient Debris',
+            'Royal Brick', 'Finished Wood', 'Glass', 'Shiny Gold', 'Obsidian',
+            'Ice', 'Brick Block', 'Terracotta', 'Glazed Terracotta', 'Concrete',
+            'Lava', 'Water', 'Sponge', 'TNT', 'Bookshelf',
+            'Hay Bale', 'Slime Block', 'Honeycomb Block', 'Bone Block', 'Purpur Block'
+        ];
+
+        function createBlockTexture(blockId, size = 16) {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            const blockDefs = {
+                0: () => { ctx.fillStyle = 'rgba(255,255,255,0)'; ctx.fillRect(0, 0, size, size); },
+                1: () => {
+                    ctx.fillStyle = '#2d5016';
+                    ctx.fillRect(0, 0, size, size);
+                    for (let i = 0; i < 3; i++) {
+                        ctx.fillStyle = ['#3a7a1f', '#4a9a2f', '#2d5016'][i];
+                        for (let j = 0; j < 5; j++) {
+                            ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                        }
+                    }
+                },
+                2: () => {
+                    ctx.fillStyle = '#6b4423';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#5a3a1a';
+                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
+                },
+                3: () => {
+                    ctx.fillStyle = '#808080';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#707070';
+                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                4: () => {
+                    ctx.fillStyle = '#8B8B8B';
+                    for (let x = 0; x < size; x += 4) {
+                        for (let y = 0; y < size; y += 4) {
+                            ctx.fillStyle = ((x + y) / 4) % 2 === 0 ? '#8B8B8B' : '#7A7A7A';
+                            ctx.fillRect(x, y, 4, 4);
+                        }
+                    }
+                },
+                5: () => {
+                    ctx.fillStyle = '#7A7A7A';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#4a7a3a';
+                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                6: () => {
+                    ctx.fillStyle = '#6B6B6B';
+                    for (let i = 0; i < size; i += 4) {
+                        ctx.fillStyle = i % 8 === 0 ? '#5A5A5A' : '#7B7B7B';
+                        ctx.fillRect(i, 0, 2, size);
+                    }
+                },
+                7: () => {
+                    ctx.fillStyle = '#888888';
+                    for (let i = 0; i < 20; i++) {
+                        ctx.fillStyle = ['#808080', '#888888', '#707070'][Math.floor(Math.random() * 3)];
+                        ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                    }
+                },
+                8: () => {
+                    ctx.fillStyle = '#DAA520';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#C9932F';
+                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                9: () => {
+                    ctx.fillStyle = '#DEB887';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#CD853F';
+                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 3, 3);
+                },
+                10: () => {
+                    ctx.fillStyle = '#CD5C5C';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#B8451C';
+                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                11: () => {
+                    ctx.fillStyle = '#D2B48C';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#C19A6B';
+                    for (let i = 0; i < 3; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                12: () => {
+                    ctx.fillStyle = '#3a4a2a';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#4a5a3a';
+                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                13: () => {
+                    ctx.fillStyle = '#8B7355';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#A0826D';
+                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                14: () => {
+                    ctx.fillStyle = '#C0C0C0';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#D3D3D3';
+                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                15: () => {
+                    ctx.fillStyle = '#2F4F4F';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#3A5A5A';
+                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                16: () => {
+                    ctx.fillStyle = '#8B4513';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#A0522D';
+                    for (let i = 0; i < 3; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                17: () => {
+                    ctx.fillStyle = '#654321';
+                    ctx.fillRect(0, 0, size, size);
+                    for (let i = 0; i < size; i += 8) {
+                        ctx.fillStyle = '#8B5A2B';
+                        ctx.fillRect(i, 0, 2, size);
+                    }
+                },
+                18: () => {
+                    ctx.fillStyle = '#3a2a1a';
+                    ctx.fillRect(0, 0, size, size);
+                    for (let i = 0; i < size; i += 8) {
+                        ctx.fillStyle = '#5a4a3a';
+                        ctx.fillRect(i, 0, 2, size);
+                    }
+                },
+                19: () => {
+                    ctx.fillStyle = '#F5F5DC';
+                    ctx.fillRect(0, 0, size, size);
+                    for (let i = 0; i < size; i += 8) {
+                        ctx.fillStyle = '#FFFACD';
+                        ctx.fillRect(i, 0, 2, size);
+                    }
+                },
+                20: () => {
+                    ctx.fillStyle = '#228B22';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#32CD32';
+                    for (let i = 0; i < 12; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                21: () => {
+                    ctx.fillStyle = '#333333';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#000000';
+                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                22: () => {
+                    ctx.fillStyle = '#CD7F32';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#B87333';
+                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                23: () => {
+                    ctx.fillStyle = '#FFD700';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#FFA500';
+                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                24: () => {
+                    ctx.fillStyle = '#4169E1';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#1E90FF';
+                    for (let i = 0; i < 10; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                25: () => {
+                    ctx.fillStyle = '#50C878';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#00FF00';
+                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                26: () => {
+                    ctx.fillStyle = '#001f3f';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#0074D9';
+                    for (let i = 0; i < 10; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                27: () => {
+                    ctx.fillStyle = '#8B0000';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#FF0000';
+                    for (let i = 0; i < 12; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
+                },
+                28: () => {
+                    ctx.fillStyle = '#F0E68C';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#FFD700';
+                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                29: () => {
+                    ctx.fillStyle = '#FFA500';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#FF6347';
+                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                30: () => {
+                    ctx.fillStyle = '#36454F';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#2F4F4F';
+                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 3, 3);
+                },
+                31: () => {
+                    ctx.fillStyle = '#DC143C';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#FF1744';
+                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 3, 3);
+                },
+                32: () => {
+                    ctx.fillStyle = '#8B4513';
+                    for (let x = 0; x < size; x += 4) {
+                        for (let y = 0; y < size; y += 4) {
+                            ctx.fillStyle = ((x + y) / 4) % 2 === 0 ? '#A0522D' : '#8B4513';
+                            ctx.fillRect(x, y, 4, 4);
+                        }
+                    }
+                },
+                33: () => {
+                    ctx.fillStyle = 'rgba(200, 220, 255, 0.3)';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.strokeStyle = 'rgba(150, 200, 255, 0.5)';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(0, 0, size, size);
+                },
+                34: () => {
+                    ctx.fillStyle = '#FFD700';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#FFA500';
+                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                35: () => {
+                    ctx.fillStyle = '#0a0a0a';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#1a1a1a';
+                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 3, 3);
+                },
+                36: () => {
+                    ctx.fillStyle = '#E0FFFF';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#FFFFFF';
+                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                37: () => {
+                    ctx.fillStyle = '#CD5C5C';
+                    ctx.fillRect(0, 0, size, size);
+                    for (let i = 0; i < size; i += 4) {
+                        ctx.fillStyle = '#A9301F';
+                        ctx.fillRect(0, i, size, 2);
+                    }
+                },
+                38: () => {
+                    ctx.fillStyle = '#D2691E';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#8B4513';
+                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                39: () => {
+                    ctx.fillStyle = '#FF6B9D';
+                    for (let x = 0; x < size; x += 4) {
+                        for (let y = 0; y < size; y += 4) {
+                            ctx.fillStyle = ((x + y) / 4) % 3 === 0 ? '#FF6B9D' : '#FFB6C1';
+                            ctx.fillRect(x, y, 4, 4);
+                        }
+                    }
+                },
+                40: () => {
+                    ctx.fillStyle = '#A9A9A9';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#808080';
+                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                41: () => {
+                    ctx.fillStyle = '#FF4500';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#FFFFFF';
+                    for (let i = 0; i < size; i += 4) {
+                        ctx.fillRect(i, 0, 2, size);
+                    }
+                    for (let i = 0; i < size; i += 4) {
+                        ctx.fillRect(0, i, size, 2);
+                    }
+                },
+                42: () => {
+                    ctx.fillStyle = 'rgba(100, 150, 255, 0.4)';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = 'rgba(100, 180, 255, 0.6)';
+                    for (let i = 0; i < 12; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                43: () => {
+                    ctx.fillStyle = '#FFD700';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#FFA500';
+                    for (let i = 0; i < 10; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                44: () => {
+                    ctx.fillStyle = '#8B4513';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#FFD700';
+                    for (let i = 0; i < size; i += 4) {
+                        ctx.fillRect(0, i, size, 1);
+                    }
+                },
+                45: () => {
+                    ctx.fillStyle = '#FFD700';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#FFA500';
+                    for (let i = 0; i < size; i += 2) {
+                        ctx.fillRect(i, 0, 1, size);
+                    }
+                },
+                46: () => {
+                    ctx.fillStyle = '#C0C0C0';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#D3D3D3';
+                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                47: () => {
+                    ctx.fillStyle = '#00FF00';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#32CD32';
+                    for (let i = 0; i < 12; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                48: () => {
+                    ctx.fillStyle = '#FFD700';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#FFA500';
+                    for (let i = 0; i < 10; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+                49: () => {
+                    ctx.fillStyle = '#DEB887';
+                    ctx.fillRect(0, 0, size, size);
+                    ctx.fillStyle = '#D2B48C';
+                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+                },
+            };
+
+            if (blockDefs[blockId]) {
+                blockDefs[blockId]();
+            } else {
+                ctx.fillStyle = '#FF00FF';
+                ctx.fillRect(0, 0, size, size);
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.magFilter = THREE.NearestFilter;
+            texture.minFilter = THREE.NearestFilter;
+            return texture;
+        }
+
+        const blockTextures = [];
+        for (let i = 0; i < 50; i++) {
+            blockTextures[i] = createBlockTexture(i, 16);
+        }
+
+        // ============================================================================
+        // 3. VOXEL WORLD STORAGE & MESH MANAGEMENT
+        // ============================================================================
+
+        class VoxelWorld {
+            constructor() {
+                this.voxels = new Map();
+                this.meshes = new Map();
+                this.chunkSize = 16;
+                this.geometry = new THREE.BoxGeometry(1, 1, 1);
+                this.materials = blockTextures.map(tex => new THREE.MeshStandardMaterial({
+                    map: tex,
+                    flatShading: true,
+                    transparent: [0, 33, 42].includes(blockTextures.indexOf(tex))
+                }));
+
+                this.generateTerrain();
+            }
+
+            generateTerrain() {
+                const simplex = new SimplexNoise();
+                const worldWidth = 128;
+                const worldDepth = 128;
+                const maxHeight = 64;
+
+                for (let x = 0; x < worldWidth; x++) {
+                    for (let z = 0; z < worldDepth; z++) {
+                        let height = Math.floor(30 + simplex.noise(x / 30, z / 30) * 20);
+                        height = Math.max(1, Math.min(maxHeight - 1, height));
+
+                        for (let y = 0; y < height; y++) {
+                            let blockId = 2;
+                            if (y === height - 1) blockId = 1;
+                            else if (y > height - 4) blockId = 2;
+                            else if (y > height - 8) blockId = 3;
+                            else if (Math.random() < 0.05 && y > 10) blockId = 22;
+
+                            this.setBlock(x, y, z, blockId);
+                        }
+                    }
+                }
+            }
+
+            getBlockKey(x, y, z) {
+                return `${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`;
+            }
+
+            getBlock(x, y, z) {
+                const key = this.getBlockKey(x, y, z);
+                return this.voxels.get(key) || 0;
+            }
+
+            setBlock(x, y, z, id) {
+                const key = this.getBlockKey(x, y, z);
+                if (id === 0) {
+                    this.voxels.delete(key);
+                } else {
+                    this.voxels.set(key, id);
+                }
+                this.updateMesh(x, y, z);
+            }
+
+            updateMesh(x, y, z) {
+                const chunkX = Math.floor(x / this.chunkSize);
+                const chunkY = Math.floor(y / this.chunkSize);
+                const chunkZ = Math.floor(z / this.chunkSize);
+
+                for (let dx = -1; dx <= 1; dx++) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        for (let dz = -1; dz <= 1; dz++) {
+                            this.rebuildChunk(chunkX + dx, chunkY + dy, chunkZ + dz);
+                        }
+                    }
+                }
+            }
+
+            rebuildChunk(chunkX, chunkY, chunkZ) {
+                const chunkKey = `${chunkX},${chunkY},${chunkZ}`;
+                const oldMesh = this.meshes.get(chunkKey);
+                if (oldMesh) {
+                    scene.remove(oldMesh);
+                    oldMesh.geometry.dispose();
+                }
+
+                const geometries = [];
+                const materialIndices = [];
+
+                const startX = chunkX * this.chunkSize;
+                const startY = chunkY * this.chunkSize;
+                const startZ = chunkZ * this.chunkSize;
+
+                for (let x = startX; x < startX + this.chunkSize; x++) {
+                    for (let y = startY; y < startY + this.chunkSize; y++) {
+                        for (let z = startZ; z < startZ + this.chunkSize; z++) {
+                            const blockId = this.getBlock(x, y, z);
+                            if (blockId === 0) continue;
+
+                            let isVisible = false;
+                            const neighbors = [
+                                this.getBlock(x + 1, y, z) === 0,
+                                this.getBlock(x - 1, y, z) === 0,
+                                this.getBlock(x, y + 1, z) === 0,
+                                this.getBlock(x, y - 1, z) === 0,
+                                this.getBlock(x, y, z + 1) === 0,
+                                this.getBlock(x, y, z - 1) === 0
+                            ];
+
+                            if (neighbors.some(n => n)) {
+                                geometries.push({ x, y, z, blockId });
+                            }
+                        }
+                    }
+                }
+
+                if (geometries.length > 0) {
+                    const group = new THREE.Group();
+                    geometries.forEach(({ x, y, z, blockId }) => {
+                        const mesh = new THREE.Mesh(this.geometry, this.materials[blockId]);
+                        mesh.position.set(x, y, z);
+                        mesh.castShadow = true;
+                        mesh.receiveShadow = true;
+                        group.add(mesh);
+                    });
+
+                    scene.add(group);
+                    this.meshes.set(chunkKey, group);
+                }
+            }
+
+            getWorldData() {
+                const data = {};
+                this.voxels.forEach((id, key) => {
+                    data[key] = id;
+                });
+                return data;
+            }
+        }
+
+        const world = new VoxelWorld();
+
+        // ============================================================================
+        // 4. SIMPLEX NOISE (LIGHTWEIGHT)
+        // ============================================================================
+
+        class SimplexNoise {
+            constructor() {
+                this.p = [];
+                for (let i = 0; i < 256; i++) this.p[i] = Math.floor(Math.random() * 256);
+                this.p = this.p.concat(this.p);
+            }
+
+            fade(t) {
+                return t * t * t * (t * (t * 6 - 15) + 10);
+            }
+
+            lerp(t, a, b) {
+                return a + t * (b - a);
+            }
+
+            grad(hash, x, y, z) {
+                const h = hash & 15;
+                const u = h < 8 ? x : y;
+                const v = h < 8 ? y : z;
+                return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+            }
+
+            noise(x, y, z = 0) {
+                const xi = Math.floor(x) & 255;
+                const yi = Math.floor(y) & 255;
+                const zi = Math.floor(z) & 255;
+
+                const xf = x - Math.floor(x);
+                const yf = y - Math.floor(y);
+                const zf = z - Math.floor(z);
+
+                const u = this.fade(xf);
+                const v = this.fade(yf);
+                const w = this.fade(zf);
+
+                const aa = this.p[this.p[xi] + yi] + zi;
+                const ab = this.p[this.p[xi] + yi + 1] + zi;
+                const ba = this.p[this.p[xi + 1] + yi] + zi;
+                const bb = this.p[this.p[xi + 1] + yi + 1] + zi;
+
+                const x1 = this.lerp(u, this.grad(this.p[aa], xf, yf, zf), this.grad(this.p[ba], xf - 1, yf, zf));
+                const x2 = this.lerp(u, this.grad(this.p[ab], xf, yf - 1, zf), this.grad(this.p[bb], xf - 1, yf - 1, zf));
+                const y1 = this.lerp(v, x1, x2);
+
+                return (this.lerp(w, y1, 0) + 1) / 2;
+            }
+        }
+
+        // ============================================================================
+        // 5. PLAYER CONTROLLER (FPS)
+        // ============================================================================
+
+        class PlayerController {
+            constructor(camera, world) {
+                this.camera = camera;
+                this.world = world;
+                this.position = camera.position.clone();
+                this.velocity = new THREE.Vector3();
+                this.moveDirection = new THREE.Vector3();
+                this.keys = {};
+                this.isPointerLocked = false;
+
+                this.speed = 0.2;
+                this.sprintSpeed = 0.35;
+                this.jumpForce = 0.5;
+                this.gravity = 0.015;
+                this.playerRadius = 0.4;
+                this.playerHeight = 1.6;
+                this.stepHeight = 0.6;
+                this.onGround = false;
+
+                this.setupEvents();
+                this.raycaster = new THREE.Raycaster();
+                this.raycasterDirection = new THREE.Vector3();
+            }
+
+            setupEvents() {
+                document.addEventListener('keydown', (e) => {
+                    this.keys[e.key.toLowerCase()] = true;
+                    if (e.key === ' ') {
+                        e.preventDefault();
+                        if (this.onGround) this.velocity.y = this.jumpForce;
+                    }
+                });
+
+                document.addEventListener('keyup', (e) => {
+                    this.keys[e.key.toLowerCase()] = false;
+                });
+
+                document.addEventListener('mousedown', (e) => {
+                    if (!this.isPointerLocked) return;
+                    if (e.button === 0) this.breakBlock();
+                    if (e.button === 2) this.placeBlock();
+                });
+
+                document.addEventListener('mousemove', (e) => {
+                    if (!this.isPointerLocked) return;
+                    const moveX = e.movementX || 0;
+                    const moveY = e.movementY || 0;
+                    this.rotateView(moveX, moveY);
+                });
+
+                document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+                document.addEventListener('pointerlockchange', () => {
+                    this.isPointerLocked = document.pointerLockElement === document.body;
+                });
+
+                document.body.addEventListener('click', () => {
+                    if (!this.isPointerLocked) document.body.requestPointerLock();
+                });
+            }
+
+            rotateView(movementX, movementY) {
+                const sensitivity = 0.003;
+                this.camera.rotation.order = 'YXZ';
+                this.camera.rotation.y -= movementX * sensitivity;
+                this.camera.rotation.x -= movementY * sensitivity;
+                this.camera.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, this.camera.rotation.x));
+            }
+
+            update() {
+                const isSprinting = this.keys['shift'];
+                const currentSpeed = isSprinting ? this.sprintSpeed : this.speed;
+
+                this.moveDirection.set(0, 0, 0);
+                if (this.keys['w']) this.moveDirection.z -= currentSpeed;
+                if (this.keys['s']) this.moveDirection.z += currentSpeed;
+                if (this.keys['a']) this.moveDirection.x -= currentSpeed;
+                if (this.keys['d']) this.moveDirection.x += currentSpeed;
+
+                this.moveDirection.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.camera.rotation.y);
+                this.velocity.x = this.moveDirection.x;
+                this.velocity.z = this.moveDirection.z;
+
+                this.velocity.y -= this.gravity;
+                this.velocity.y = Math.max(-0.3, this.velocity.y);
+
+                this.position.add(this.velocity);
+                this.checkCollisions();
+                this.camera.position.copy(this.position);
+                this.camera.position.y += this.playerHeight * 0.5;
+            }
+
+            checkCollisions() {
+                const radius = this.playerRadius;
+                const minX = this.position.x - radius;
+                const maxX = this.position.x + radius;
+                const minY = this.position.y;
+                const maxY = this.position.y + this.playerHeight;
+                const minZ = this.position.z - radius;
+                const maxZ = this.position.z + radius;
+
+                this.onGround = false;
+
+                for (let x = Math.floor(minX); x <= Math.ceil(maxX); x++) {
+                    for (let y = Math.floor(minY); y <= Math.ceil(maxY); y++) {
+                        for (let z = Math.floor(minZ); z <= Math.ceil(maxZ); z++) {
+                            if (this.world.getBlock(x, y, z) === 0) continue;
+
+                            const blockX = x + 0.5;
+                            const blockY = y + 0.5;
+                            const blockZ = z + 0.5;
+
+                            const dx = Math.max(x, Math.min(this.position.x, x + 1)) - this.position.x;
+                            const dy = Math.max(y, Math.min(this.position.y + this.playerHeight * 0.5, y + 1)) - (this.position.y + this.playerHeight * 0.5);
+                            const dz = Math.max(z, Math.min(this.position.z, z + 1)) - this.position.z;
+
+                            const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+                            if (distance < radius) {
+                                const normal = new THREE.Vector3(dx, dy, dz).normalize();
+                                this.position.sub(normal.multiplyScalar(radius - distance + 0.01));
+
+                                if (Math.abs(dy) < Math.abs(dx) && Math.abs(dy) < Math.abs(dz)) {
+                                    if (this.velocity.y < 0) {
+                                        this.onGround = true;
+                                        this.velocity.y = 0;
+                                    } else {
+                                        this.velocity.y = 0;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            getRaycastBlock() {
+                this.camera.getWorldDirection(this.raycasterDirection);
+                this.raycaster.set(
+                    new THREE.Vector3(
+                        this.camera.position.x,
+                        this.camera.position.y - this.playerHeight * 0.5,
+                        this.camera.position.z
+                    ),
+                    this.raycasterDirection
+                );
+
+                const range = 8;
+                const step = 0.1;
+                let distance = 0;
+
+                while (distance < range) {
+                    const point = this.raycaster.ray.getPointAt(distance);
+                    const block = this.world.getBlock(point.x, point.y, point.z);
+                    if (block !== 0) {
+                        return {
+                            blockPos: new THREE.Vector3(Math.floor(point.x), Math.floor(point.y), Math.floor(point.z)),
+                            point: point,
+                            distance: distance
+                        };
+                    }
+                    distance += step;
+                }
+
+                return null;
+            }
+
+            breakBlock() {
+                const result = this.getRaycastBlock();
+                if (result) {
+                    this.world.setBlock(result.blockPos.x, result.blockPos.y, result.blockPos.z, 0);
+                    editEngine.addHistory('block_destroy', result.blockPos);
+                }
+            }
+
+            placeBlock() {
+                const result = this.getRaycastBlock();
+                if (result) {
+                    const faceNormal = this.getNormalFromRaycast(result.point, result.blockPos);
+                    const newPos = result.blockPos.clone().add(faceNormal);
+                    if (this.world.getBlock(newPos.x, newPos.y, newPos.z) === 0) {
+                        this.world.setBlock(newPos.x, newPos.y, newPos.z, currentBlock);
+                        editEngine.addHistory('block_place', newPos);
+                    }
+                }
+            }
+
+            getNormalFromRaycast(point, blockPos) {
+                const local = point.clone().sub(blockPos.clone().addScalar(0.5));
+                const absX = Math.abs(local.x);
+                const absY = Math.abs(local.y);
+                const absZ = Math.abs(local.z);
+
+                if (absX > absY && absX > absZ) return local.x > 0 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(-1, 0, 0);
+                if (absY > absZ) return local.y > 0 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, -1, 0);
+                return local.z > 0 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 0, -1);
+            }
+
+            getTargetedBlock() {
+                return this.getRaycastBlock();
+            }
+        }
+
+        const player = new PlayerController(camera, world);
+
+        // ============================================================================
+        // 6. WORLDEDIT ENGINE
+        // ============================================================================
+
+        class WorldEditEngine {
+            constructor(world, player) {
+                this.world = world;
+                this.player = player;
+                this.pos1 = null;
+                this.pos2 = null;
+                this.clipboard = null;
+                this.brushMode = false;
+                this.brushRadius = 3;
+                this.brushBlockId = 1;
+                this.history = [];
+                this.historyIndex = -1;
+                this.maxHistorySize = 30;
+                this.selectionBox = null;
+                this.undoBlocks = [];
+            }
+
+            setPos1(x, y, z) {
+                this.pos1 = new THREE.Vector3(x, y, z);
+                this.updateSelectionBox();
+            }
+
+            setPos2(x, y, z) {
+                this.pos2 = new THREE.Vector3(x, y, z);
+                this.updateSelectionBox();
+            }
+
+            updateSelectionBox() {
+                if (this.selectionBox) scene.remove(this.selectionBox);
+                if (!this.pos1 || !this.pos2) return;
+
+                const min = new THREE.Vector3(
+                    Math.min(this.pos1.x, this.pos2.x),
+                    Math.min(this.pos1.y, this.pos2.y),
+                    Math.min(this.pos1.z, this.pos2.z)
+                );
+                const max = new THREE.Vector3(
+                    Math.max(this.pos1.x, this.pos2.x) + 1,
+                    Math.max(this.pos1.y, this.pos2.y) + 1,
+                    Math.max(this.pos1.z, this.pos2.z) + 1
+                );
+
+                const size = max.clone().sub(min);
+                const box = new THREE.BoxGeometry(size.x, size.y, size.z);
+                const edges = new THREE.EdgesGeometry(box);
+                this.selectionBox = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x00ff00 }));
+                this.selectionBox.position.copy(min.clone().addScalar(0.5));
+                scene.add(this.selectionBox);
+            }
+
+            getRegion() {
+                if (!this.pos1 || !this.pos2) return null;
+                const min = new THREE.Vector3(
+                    Math.min(this.pos1.x, this.pos2.x),
+                    Math.min(this.pos1.y, this.pos2.y),
+                    Math.min(this.pos1.z, this.pos2.z)
+                );
+                const max = new THREE.Vector3(
+                    Math.max(this.pos1.x, this.pos2.x),
+                    Math.max(this.pos1.y, this.pos2.y),
+                    Math.max(this.pos1.z, this.pos2.z)
+                );
+                return { min, max };
+            }
+
+            fillRegion(blockId) {
+                const region = this.getRegion();
+                if (!region) return 'No region selected';
+
+                const blocks = [];
+                for (let x = region.min.x; x <= region.max.x; x++) {
+                    for (let y = region.min.y; y <= region.max.y; y++) {
+                        for (let z = region.min.z; z <= region.max.z; z++) {
+                            const old = this.world.getBlock(x, y, z);
+                            if (old !== blockId) {
+                                this.world.setBlock(x, y, z, blockId);
+                                blocks.push({ x, y, z, old, new: blockId });
+                            }
+                        }
+                    }
+                }
+                this.addHistory('fill', blocks);
+                return `Filled ${blocks.length} blocks`;
+            }
+
+            replaceBlocks(fromId, toId) {
+                const region = this.getRegion();
+                if (!region) return 'No region selected';
+
+                const blocks = [];
+                for (let x = region.min.x; x <= region.max.x; x++) {
+                    for (let y = region.min.y; y <= region.max.y; y++) {
+                        for (let z = region.min.z; z <= region.max.z; z++) {
+                            const old = this.world.getBlock(x, y, z);
+                            if (old === fromId) {
+                                this.world.setBlock(x, y, z, toId);
+                                blocks.push({ x, y, z, old, new: toId });
+                            }
+                        }
+                    }
+                }
+                this.addHistory('replace', blocks);
+                return `Replaced ${blocks.length} blocks`;
+            }
+
+            copyRegion() {
+                const region = this.getRegion();
+                if (!region) return 'No region selected';
+
+                const width = region.max.x - region.min.x + 1;
+                const height = region.max.y - region.min.y + 1;
+                const depth = region.max.z - region.min.z + 1;
+                const data = [];
+
+                for (let x = region.min.x; x <= region.max.x; x++) {
+                    for (let y = region.min.y; y <= region.max.y; y++) {
+                        for (let z = region.min.z; z <= region.max.z; z++) {
+                            data.push(this.world.getBlock(x, y, z));
+                        }
+                    }
+                }
+
+                this.clipboard = { width, height, depth, data, offset: region.min.clone() };
+                return `Copied region ${width}×${height}×${depth}`;
+            }
+
+            pasteRegion() {
+                if (!this.clipboard) return 'Nothing copied';
+
+                const player = this.player;
+                const raycast = player.getRaycastBlock();
+                let pastePos = new THREE.Vector3(
+                    Math.floor(player.camera.position.x),
+                    Math.floor(player.camera.position.y - player.playerHeight * 0.5) - 1,
+                    Math.floor(player.camera.position.z)
+                );
+
+                if (raycast) {
+                    pastePos = raycast.blockPos.clone();
+                    const facing = player.getNormalFromRaycast(raycast.point, raycast.blockPos);
+                    pastePos.add(facing);
+                }
+
+                const { width, height, depth, data } = this.clipboard;
+                const blocks = [];
+                let idx = 0;
+
+                for (let x = 0; x < width; x++) {
+                    for (let y = 0; y < height; y++) {
+                        for (let z = 0; z < depth; z++) {
+                            const blockId = data[idx++];
+                            if (blockId !== 0) {
+                                const wx = pastePos.x + x;
+                                const wy = pastePos.y + y;
+                                const wz = pastePos.z + z;
+                                const old = this.world.getBlock(wx, wy, wz);
+                                this.world.setBlock(wx, wy, wz, blockId);
+                                blocks.push({ x: wx, y: wy, z: wz, old, new: blockId });
+                            }
+                        }
+                    }
+                }
+
+                this.addHistory('paste', blocks);
+                return `Pasted ${blocks.length} blocks`;
+            }
+
+            brushSphere(x, y, z, blockId, radius) {
+                const blocks = [];
+                const radiusSq = radius * radius;
+
+                for (let bx = x - radius; bx <= x + radius; bx++) {
+                    for (let by = y - radius; by <= y + radius; by++) {
+                        for (let bz = z - radius; bz <= z + radius; bz++) {
+                            const dx = bx - x;
+                            const dy = by - y;
+                            const dz = bz - z;
+                            if (dx * dx + dy * dy + dz * dz <= radiusSq) {
+                                const old = this.world.getBlock(bx, by, bz);
+                                if (old !== blockId) {
+                                    this.world.setBlock(bx, by, bz, blockId);
+                                    blocks.push({ x: bx, y: by, z: bz, old, new: blockId });
+                                }
+                            }
+                        }
+                    }
+                }
+
+                return blocks;
+            }
+
+            addHistory(type, data) {
+                this.history = this.history.slice(0, this.historyIndex + 1);
+                this.history.push({ type, data });
+                this.historyIndex++;
+                if (this.history.length > this.maxHistorySize) {
+                    this.history.shift();
+                    this.historyIndex--;
+                }
+            }
+
+            undo() {
+                if (this.historyIndex < 0) return 'Nothing to undo';
+                const entry = this.history[this.historyIndex];
+                this.applyUndo(entry);
+                this.historyIndex--;
+                return 'Undone';
+            }
+
+            redo() {
+                if (this.historyIndex >= this.history.length - 1) return 'Nothing to redo';
+                this.historyIndex++;
+                const entry = this.history[this.historyIndex];
+                this.applyRedo(entry);
+                return 'Redone';
+            }
+
+            applyUndo(entry) {
+                const blocks = Array.isArray(entry.data) ? entry.data : [entry.data];
+                blocks.forEach(block => {
+                    this.world.setBlock(block.x, block.y, block.z, block.old);
+                });
+            }
+
+            applyRedo(entry) {
+                const blocks = Array.isArray(entry.data) ? entry.data : [entry.data];
+                blocks.forEach(block => {
+                    this.world.setBlock(block.x, block.y, block.z, block.new);
+                });
+            }
+        }
+
+        const editEngine = new WorldEditEngine(world, player);
+
+        // ============================================================================
+        // 7. SCHEMATICA MANAGER
+        // ============================================================================
+
+        class SchematicManager {
+            constructor(world) {
+                this.world = world;
+                this.schematics = new Map();
+                this.loadFromStorage();
+            }
+
+            saveSchematic(name, region) {
+                if (!region) return 'No region selected';
+
+                const width = region.max.x - region.min.x + 1;
+                const height = region.max.y - region.min.y + 1;
+                const depth = region.max.z - region.min.z + 1;
+                const data = [];
+
+                for (let x = region.min.x; x <= region.max.x; x++) {
+                    for (let y = region.min.y; y <= region.max.y; y++) {
+                        for (let z = region.min.z; z <= region.max.z; z++) {
+                            data.push(this.world.getBlock(x, y, z));
+                        }
+                    }
+                }
+
+                const schematic = { name, width, height, depth, data, offset: region.min };
+                this.schematics.set(name, schematic);
+                this.saveToStorage();
+                return `Saved schematic: ${name}`;
+            }
+
+            loadSchematic(name, pastePos) {
+                const schematic = this.schematics.get(name);
+                if (!schematic) return `Schematic not found: ${name}`;
+
+                const { width, height, depth, data } = schematic;
+                let idx = 0;
+                let count = 0;
+
+                for (let x = 0; x < width; x++) {
+                    for (let y = 0; y < height; y++) {
+                        for (let z = 0; z < depth; z++) {
+                            const blockId = data[idx++];
+                            if (blockId !== 0) {
+                                const wx = pastePos.x + x;
+                                const wy = pastePos.y + y;
+                                const wz = pastePos.z + z;
+                                this.world.setBlock(wx, wy, wz, blockId);
+                                count++;
+                            }
+                        }
+                    }
+                }
+
+                return `Loaded ${name}: ${count} blocks`;
+            }
+
+            deleteSchematic(name) {
+                this.schematics.delete(name);
+                this.saveToStorage();
+                return `Deleted schematic: ${name}`;
+            }
+
+            listSchematics() {
+                return Array.from(this.schematics.keys());
+            }
+
+            exportSchematic(name) {
+                const schematic = this.schematics.get(name);
+                if (!schematic) return 'Schematic not found';
+
+                const json = JSON.stringify(schematic);
+                const blob = new Blob([json], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${name}.voxelschem`;
+                a.click();
+                URL.revokeObjectURL(url);
+                return `Exported ${name}`;
+            }
+
+            importSchematic(file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const schematic = JSON.parse(e.target.result);
+                        this.schematics.set(schematic.name, schematic);
+                        this.saveToStorage();
+                        updateSchematicPanel();
+                        feedbackMsg(`Imported: ${schematic.name}`);
+                    } catch (err) {
+                        feedbackMsg('Import failed: invalid file');
+                    }
+                };
+                reader.readAsText(file);
+            }
+
+            saveToStorage() {
+                const data = {};
+                this.schematics.forEach((schem, name) => {
+                    data[name] = schem;
+                });
+                localStorage.setItem('architect3d_schematics', JSON.stringify(data));
+            }
+
+            loadFromStorage() {
+                const data = localStorage.getItem('architect3d_schematics');
+                if (data) {
+                    try {
+                        const parsed = JSON.parse(data);
+                        Object.values(parsed).forEach(schem => {
+                            this.schematics.set(schem.name, schem);
+                        });
+                    } catch (err) {
+                        console.error('Failed to load schematics', err);
+                    }
+                }
+            }
+        }
+
+        const schematicManager = new SchematicManager(world);
+
+        // ============================================================================
+        // 8. UI HANDLERS
+        // ============================================================================
+
+        let currentBlock = 1;
+
+        function feedbackMsg(msg) {
+            const el = document.getElementById('command-feedback');
+            el.textContent = msg;
+            setTimeout(() => { el.textContent = ''; }, 3000);
+        }
+
+        function updateHUD() {
+            const blockName = BLOCK_NAMES[currentBlock] || 'Unknown';
+            document.getElementById('hud-block-info').innerHTML = `Block: ${blockName}`;
+
+            const coords = `X: ${camera.position.x.toFixed(1)}, Y: ${camera.position.y.toFixed(1)}, Z: ${camera.position.z.toFixed(1)}`;
+            document.getElementById('hud-coords').innerHTML = coords;
+
+            const brushStatus = editEngine.brushMode ? `Brush: ON (${editEngine.brushRadius}×)` : 'Brush: OFF';
+            document.getElementById('hud-tool-status').innerHTML = brushStatus;
+        }
+
+        function buildBlockBar() {
+            const bar = document.getElementById('hud-block-bar');
+            bar.innerHTML = '';
+
+            for (let i = 1; i < 50; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'block-button' + (i === currentBlock ? ' active' : '');
+                btn.title = BLOCK_NAMES[i];
+
+                const canvas = document.createElement('canvas');
+                canvas.width = 32;
+                canvas.height = 32;
+                const ctx = canvas.getContext('2d');
+                const img = createBlockTexture(i, 32);
+                ctx.drawImage(img.image, 0, 0, 32, 32);
+
+                btn.appendChild(canvas);
+
+                const label = document.createElement('div');
+                label.className = 'block-button-label';
+                label.textContent = BLOCK_NAMES[i];
+                btn.appendChild(label);
+
+                btn.addEventListener('click', () => {
+                    currentBlock = i;
+                    document.querySelectorAll('.block-button').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    updateHUD();
+                });
+
+                bar.appendChild(btn);
+            }
+        }
+
+        function updateSchematicPanel() {
+            const panel = document.getElementById('schematic-panel');
+            const list = schematicManager.listSchematics();
+
+            let html = '<h3 style="margin-bottom: 10px;">Schematics (M)</h3>';
+
+            list.forEach(name => {
+                html += `
+                    <div class="schematic-item">
+                        <div class="schematic-item-name">${name}</div>
+                        <div class="schematic-item-buttons">
+                            <button onclick="cmdLoadSchematic('${name}')">Load</button>
+                            <button onclick="cmdDeleteSchematic('${name}')">Delete</button>
+                            <button onclick="cmdExportSchematic('${name}')">Export</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `
+                <div style="margin-top: 10px;">
+                    <button style="width: 100%; padding: 8px;" onclick="document.getElementById('import-file').click()">Import</button>
+                    <input type="file" id="import-file" style="display:none" accept=".voxelschem,.json" onchange="importFile(event)">
+                </div>
+            `;
+
+            panel.innerHTML = html;
+        }
+
+        function cmdLoadSchematic(name) {
+            const pastePos = new THREE.Vector3(
+                Math.floor(player.camera.position.x),
+                Math.floor(player.camera.position.y - player.playerHeight * 0.5) - 1,
+                Math.floor(player.camera.position.z)
+            );
+            const msg = schematicManager.loadSchematic(name, pastePos);
+            feedbackMsg(msg);
+        }
+
+        function cmdDeleteSchematic(name) {
+            const msg = schematicManager.deleteSchematic(name);
+            feedbackMsg(msg);
+            updateSchematicPanel();
+        }
+
+        function cmdExportSchematic(name) {
+            const msg = schematicManager.exportSchematic(name);
+            feedbackMsg(msg);
+        }
+
+        function importFile(event) {
+            const file = event.target.files[0];
+            if (file) {
+                schematicManager.importSchematic(file);
+            }
+            event.target.value = '';
+        }
+
+        function parseCommand(input) {
+            const parts = input.trim().toLowerCase().split(/\s+/);
+            const cmd = parts[0];
+
+            if (cmd === '//pos1') {
+                const raycast = player.getTargetedBlock();
+                if (raycast) {
+                    editEngine.setPos1(raycast.blockPos.x, raycast.blockPos.y, raycast.blockPos.z);
+                    return `Pos1: ${raycast.blockPos.x}, ${raycast.blockPos.y}, ${raycast.blockPos.z}`;
+                }
+                return 'No block targeted';
+            }
+
+            if (cmd === '//pos2') {
+                const raycast = player.getTargetedBlock();
+                if (raycast) {
+                    editEngine.setPos2(raycast.blockPos.x, raycast.blockPos.y, raycast.blockPos.z);
+                    return `Pos2: ${raycast.blockPos.x}, ${raycast.blockPos.y}, ${raycast.blockPos.z}`;
+                }
+                return 'No block targeted';
+            }
+
+            if (cmd === '//set' && parts.length > 1) {
+                const blockId = parseInt(parts[1]);
+                if (blockId >= 0 && blockId < 50) {
+                    return editEngine.fillRegion(blockId);
+                }
+                return 'Invalid block ID';
+            }
+
+            if (cmd === '//replace' && parts.length > 2) {
+                const fromId = parseInt(parts[1]);
+                const toId = parseInt(parts[2]);
+                if ((fromId >= 0 && fromId < 50) && (toId >= 0 && toId < 50)) {
+                    return editEngine.replaceBlocks(fromId, toId);
+                }
+                return 'Invalid block ID';
+            }
+
+            if (cmd === '//copy') {
+                return editEngine.copyRegion();
+            }
+
+            if (cmd === '//paste') {
+                return editEngine.pasteRegion();
+            }
+
+            if (cmd === '//undo') {
+                return editEngine.undo();
+            }
+
+            if (cmd === '//redo') {
+                return editEngine.redo();
+            }
+
+            if (cmd === '//brush') {
+                if (parts.length > 1 && parts[1] === 'off') {
+                    editEngine.brushMode = false;
+                    return 'Brush disabled';
+                }
+                if (parts.length > 1) {
+                    const blockId = parseInt(parts[1]);
+                    if (blockId >= 0 && blockId < 50) {
+                        editEngine.brushBlockId = blockId;
+                        editEngine.brushMode = true;
+                        editEngine.brushRadius = parts.length > 2 ? Math.max(1, Math.min(5, parseInt(parts[2]))) : 3;
+                        return `Brush enabled: Block ${blockId}, Radius ${editEngine.brushRadius}`;
+                    }
+                    return 'Invalid block ID';
+                }
+                return 'Usage: //brush <blockId> [radius]';
+            }
+
+            if (cmd === '//schem' && parts.length > 1) {
+                if (parts[1] === 'save' && parts.length > 2) {
+                    const name = parts.slice(2).join(' ');
+                    const region = editEngine.getRegion();
+                    return schematicManager.saveSchematic(name, region);
+                }
+                if (parts[1] === 'load' && parts.length > 2) {
+                    const name = parts.slice(2).join(' ');
+                    const pastePos = new THREE.Vector3(
+                        Math.floor(player.camera.position.x),
+                        Math.floor(player.camera.position.y - player.playerHeight * 0.5) - 1,
+                        Math.floor(player.camera.position.z)
+                    );
+                    return schematicManager.loadSchematic(name, pastePos);
+                }
+                if (parts[1] === 'list') {
+                    const list = schematicManager.listSchematics();
+                    return list.length > 0 ? list.join(', ') : 'No schematics';
+                }
+                if (parts[1] === 'export' && parts.length > 2) {
+                    const name = parts.slice(2).join(' ');
+                    return schematicManager.exportSchematic(name);
+                }
+                return 'Usage: //schem [save|load|list|export] [name]';
+            }
+
+            return 'Unknown command';
+        }
+
+        const commandInput = document.getElementById('command-input');
+        commandInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const input = commandInput.value.trim();
+                if (input) {
+                    const result = parseCommand(input);
+                    feedbackMsg(result);
+                    commandInput.value = '';
+                    commandInput.blur();
+                }
+            }
+            if (e.key === 'Escape') {
+                commandInput.value = '';
+                commandInput.blur();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 't' || e.key === 'T') {
+                if (document.activeElement !== commandInput) {
+                    e.preventDefault();
+                    commandInput.style.display = commandInput.style.display === 'none' ? 'block' : 'none';
+                    if (commandInput.style.display !== 'none') commandInput.focus();
+                }
+            }
+            if (e.key === 'm' || e.key === 'M') {
+                document.getElementById('schematic-panel').classList.toggle('active');
+            }
+        });
+
+        // Right-click brush
+        document.addEventListener('mousedown', (e) => {
+            if (e.button === 2 && editEngine.brushMode && player.isPointerLocked) {
+                e.preventDefault();
+                const raycast = player.getTargetedBlock();
+                if (raycast) {
+                    const blocks = editEngine.brushSphere(
+                        raycast.blockPos.x,
+                        raycast.blockPos.y,
+                        raycast.blockPos.z,
+                        editEngine.brushBlockId,
+                        editEngine.brushRadius
+                    );
+                    if (blocks.length > 0) {
+                        editEngine.addHistory('brush', blocks);
+                    }
+                }
+            }
+        });
+
+        // Resize handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Initialize UI
+        buildBlockBar();
+        updateSchematicPanel();
+
+        // ============================================================================
+        // 9. ANIMATION LOOP & FPS
+        // ============================================================================
+
+        let frameCount = 0;
+        let lastTime = performance.now();
+        let fps = 60;
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            player.update();
+            updateHUD();
+
+            const now = performance.now();
+            const delta = now - lastTime;
+
+            frameCount++;
+            if (delta >= 1000) {
+                fps = Math.round((frameCount * 1000) / delta);
+                document.getElementById('fps-counter').textContent = `FPS: ${fps}`;
+                frameCount = 0;
+                lastTime = now;
+            }
+
+            // Update highlight
+            const targeted = player.getTargetedBlock();
+            if (targeted) {
+                const pos = targeted.blockPos;
+                const size = 1.02;
+                if (!window.highlightBox) {
+                    const geo = new THREE.BoxGeometry(size, size, size);
+                    const mat = new THREE.LineBasicMaterial({ color: 0xffffff });
+                    const edges = new THREE.EdgesGeometry(geo);
+                    window.highlightBox = new THREE.LineSegments(edges, mat);
+                    scene.add(window.highlightBox);
+                }
+                window.highlightBox.position.set(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
