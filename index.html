@@ -1,1802 +1,1180 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Architect3D</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VoxelForge</title>
+<style>
+  :root{
+    --panel: rgba(14,17,22,.82);
+    --panel-solid:#12161c;
+    --edge: rgba(255,255,255,.10);
+    --edge-hi: rgba(255,255,255,.22);
+    --txt:#e7ecf3;
+    --dim:#8b95a3;
+    --accent:#62d0ff;
+    --accent2:#ffd166;
+    --ok:#5fd17a;
+    --bad:#ff6b6b;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Consolas,monospace;
+    --sans:'Inter',system-ui,Segoe UI,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0e13;color:var(--txt);font-family:var(--sans);-webkit-user-select:none;user-select:none}
+  canvas{display:block}
+  #app{position:fixed;inset:0}
 
-        body {
-            width: 100%;
-            height: 100vh;
-            background: #000;
-            font-family: 'Arial', sans-serif;
-            overflow: hidden;
-            color: #fff;
-        }
+  /* crosshair */
+  #cross{position:fixed;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);pointer-events:none;z-index:5;opacity:.9;mix-blend-mode:difference}
+  #cross:before,#cross:after{content:"";position:absolute;background:#fff}
+  #cross:before{left:50%;top:0;width:2px;height:100%;transform:translateX(-50%)}
+  #cross:after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%)}
 
-        #canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
+  /* HUD top-left */
+  #hud{position:fixed;left:12px;top:12px;z-index:6;font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--dim);
+       background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--edge);border-radius:10px;padding:8px 11px;pointer-events:none}
+  #hud b{color:var(--txt);font-weight:600}
+  #hud .tag{color:var(--accent)}
 
-        /* UI Panels */
-        .ui-panel {
-            position: fixed;
-            backdrop-filter: blur(10px);
-            background: rgba(0, 0, 0, 0.7);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 8px;
-            padding: 12px;
-            z-index: 100;
-            font-size: 12px;
-            line-height: 1.4;
-        }
+  /* hint pill */
+  #startHint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;text-align:center;
+    background:var(--panel);backdrop-filter:blur(10px);border:1px solid var(--edge-hi);border-radius:16px;padding:22px 28px;max-width:380px}
+  #startHint h1{margin:0 0 4px;font-size:22px;letter-spacing:.5px}
+  #startHint .sub{color:var(--dim);font-size:13px;margin-bottom:14px}
+  #startHint button{font:inherit;font-weight:600;font-size:14px;color:#06121a;background:var(--accent);border:0;border-radius:10px;padding:10px 18px;cursor:pointer}
+  #startHint .keys{margin-top:14px;font-family:var(--mono);font-size:11.5px;color:var(--dim);line-height:1.9;text-align:left}
+  #startHint .keys kbd{font-family:var(--mono);background:#1c222b;border:1px solid var(--edge);border-bottom-color:#000;border-radius:5px;padding:1px 6px;color:var(--txt);font-size:11px}
 
-        #hud-top-left {
-            top: 10px;
-            left: 10px;
-            min-width: 200px;
-        }
+  /* hotbar */
+  #hotbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;display:flex;gap:6px;
+    background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--edge);border-radius:12px;padding:6px}
+  .slot{width:46px;height:46px;border-radius:8px;border:1px solid var(--edge);background:#0d1117;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;overflow:hidden}
+  .slot canvas{width:34px;height:34px;image-rendering:pixelated}
+  .slot .num{position:absolute;left:3px;top:1px;font-family:var(--mono);font-size:9px;color:var(--dim)}
+  .slot.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(98,208,255,.35), inset 0 0 18px rgba(98,208,255,.10)}
+  .slot .nm{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font-size:9px;color:var(--dim);white-space:nowrap;font-family:var(--mono);opacity:0;transition:.15s}
+  .slot.active .nm{opacity:1;bottom:-15px}
 
-        #hud-block-bar {
-            bottom: 60px;
-            left: 10px;
-            right: 10px;
-            max-height: 80px;
-            overflow-y: auto;
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
+  /* toolbar buttons (top-right) */
+  #tools{position:fixed;right:12px;top:12px;z-index:6;display:flex;gap:6px}
+  .tbtn{font-family:var(--mono);font-size:11px;color:var(--txt);background:var(--panel);backdrop-filter:blur(8px);
+        border:1px solid var(--edge);border-radius:9px;padding:7px 10px;cursor:pointer}
+  .tbtn:hover{border-color:var(--edge-hi);background:rgba(30,36,45,.9)}
+  .tbtn.on{border-color:var(--accent);color:var(--accent)}
 
-        #command-input-container {
-            bottom: 10px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 90%;
-            max-width: 600px;
-        }
+  /* command console */
+  #console{position:fixed;left:12px;bottom:12px;z-index:7;width:min(560px,calc(100vw - 24px));display:none}
+  #console.show{display:block}
+  #log{font-family:var(--mono);font-size:11.5px;max-height:200px;overflow:auto;margin-bottom:6px;
+       background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--edge);border-radius:10px;padding:8px 10px;line-height:1.6}
+  #log .l-ok{color:var(--ok)} #log .l-bad{color:var(--bad)} #log .l-cmd{color:var(--accent)} #log .l-info{color:var(--dim)}
+  #cmdrow{display:flex;gap:6px}
+  #cmd{flex:1;font-family:var(--mono);font-size:13px;color:var(--txt);background:var(--panel-solid);border:1px solid var(--edge-hi);border-radius:10px;padding:9px 11px;outline:none}
+  #cmd::placeholder{color:#5a6573}
 
-        #command-input {
-            width: 100%;
-            padding: 8px 12px;
-            background: rgba(20, 20, 20, 0.9);
-            border: 2px solid rgba(100, 200, 255, 0.5);
-            border-radius: 4px;
-            color: #fff;
-            font-size: 12px;
-            outline: none;
-            display: none;
-        }
-
-        #command-input:focus {
-            border-color: rgba(100, 200, 255, 1);
-            box-shadow: 0 0 10px rgba(100, 200, 255, 0.3);
-        }
-
-        .command-feedback {
-            margin-top: 4px;
-            font-size: 11px;
-            color: #0f0;
-            min-height: 14px;
-        }
-
-        #schematic-panel {
-            top: 10px;
-            right: 10px;
-            max-width: 300px;
-            max-height: 80vh;
-            overflow-y: auto;
-            display: none;
-        }
-
-        #schematic-panel.active {
-            display: block;
-        }
-
-        .block-button {
-            width: 40px;
-            height: 40px;
-            border: 2px solid rgba(255, 255, 255, 0.2);
-            border-radius: 4px;
-            background: rgba(50, 50, 50, 0.8);
-            cursor: pointer;
-            position: relative;
-            overflow: hidden;
-            transition: all 0.2s;
-        }
-
-        .block-button:hover {
-            border-color: rgba(255, 255, 255, 0.5);
-            background: rgba(100, 100, 100, 0.8);
-        }
-
-        .block-button.active {
-            border-color: rgba(100, 200, 255, 1);
-            background: rgba(100, 150, 200, 0.8);
-            box-shadow: 0 0 8px rgba(100, 200, 255, 0.5);
-        }
-
-        .block-button canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
-
-        .block-button-label {
-            position: absolute;
-            bottom: -20px;
-            left: 0;
-            right: 0;
-            background: rgba(0, 0, 0, 0.9);
-            padding: 2px;
-            text-align: center;
-            font-size: 10px;
-            opacity: 0;
-            transition: bottom 0.2s, opacity 0.2s;
-            pointer-events: none;
-        }
-
-        .block-button:hover .block-button-label {
-            bottom: -18px;
-            opacity: 1;
-        }
-
-        button {
-            padding: 6px 12px;
-            margin: 4px 2px;
-            background: rgba(100, 150, 200, 0.7);
-            border: 1px solid rgba(100, 200, 255, 0.5);
-            color: #fff;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 11px;
-            transition: all 0.2s;
-        }
-
-        button:hover {
-            background: rgba(100, 150, 200, 1);
-            box-shadow: 0 0 8px rgba(100, 200, 255, 0.4);
-        }
-
-        button:active {
-            transform: scale(0.95);
-        }
-
-        .schematic-item {
-            background: rgba(50, 50, 50, 0.8);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 4px;
-            padding: 8px;
-            margin: 6px 0;
-            font-size: 11px;
-        }
-
-        .schematic-item-name {
-            font-weight: bold;
-            margin-bottom: 4px;
-            color: #0f0;
-        }
-
-        .schematic-item-buttons {
-            display: flex;
-            gap: 4px;
-            flex-wrap: wrap;
-        }
-
-        .schematic-item-buttons button {
-            flex: 1;
-            min-width: 50px;
-            padding: 4px 6px;
-            margin: 0;
-            font-size: 10px;
-        }
-
-        .crosshair {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            width: 20px;
-            height: 20px;
-            transform: translate(-50%, -50%);
-            pointer-events: none;
-            z-index: 50;
-        }
-
-        .crosshair::before,
-        .crosshair::after {
-            content: '';
-            position: absolute;
-            background: rgba(255, 255, 255, 0.6);
-        }
-
-        .crosshair::before {
-            width: 2px;
-            height: 8px;
-            left: 50%;
-            top: 50%;
-            transform: translate(-50%, -50%);
-        }
-
-        .crosshair::after {
-            width: 8px;
-            height: 2px;
-            left: 50%;
-            top: 50%;
-            transform: translate(-50%, -50%);
-        }
-
-        .crosshair-dot {
-            position: absolute;
-            width: 4px;
-            height: 4px;
-            background: rgba(255, 255, 255, 0.8);
-            border-radius: 50%;
-            left: 50%;
-            top: 50%;
-            transform: translate(-50%, -50%);
-        }
-
-        #fps-counter {
-            position: fixed;
-            top: 10px;
-            right: 10px;
-            background: rgba(0, 0, 0, 0.7);
-            border: 1px solid rgba(100, 200, 255, 0.3);
-            padding: 8px 12px;
-            border-radius: 4px;
-            font-size: 12px;
-            color: #0f0;
-            z-index: 50;
-        }
-
-        .hidden {
-            display: none !important;
-        }
-
-        /* Scrollbar styling */
-        ::-webkit-scrollbar {
-            width: 8px;
-        }
-
-        ::-webkit-scrollbar-track {
-            background: rgba(0, 0, 0, 0.5);
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background: rgba(100, 200, 255, 0.4);
-            border-radius: 4px;
-        }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: rgba(100, 200, 255, 0.7);
-        }
-    </style>
+  /* generic panel/modal */
+  .modal{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(4,6,9,.55);backdrop-filter:blur(3px)}
+  .modal.show{display:flex}
+  .sheet{background:var(--panel-solid);border:1px solid var(--edge-hi);border-radius:16px;width:min(620px,calc(100vw - 28px));max-height:84vh;overflow:auto;padding:18px 20px}
+  .sheet h2{margin:0 0 2px;font-size:18px}
+  .sheet .desc{color:var(--dim);font-size:12.5px;margin-bottom:14px}
+  .sheet .x{float:right;cursor:pointer;color:var(--dim);font-size:20px;line-height:1}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+  .pcell{background:#0d1117;border:1px solid var(--edge);border-radius:9px;padding:6px 4px 5px;text-align:center;cursor:pointer}
+  .pcell:hover{border-color:var(--edge-hi)}
+  .pcell canvas{width:40px;height:40px;image-rendering:pixelated;border-radius:4px}
+  .pcell .pn{font-size:9.5px;color:var(--dim);margin-top:3px;font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:13px}
+  .row label{flex:1;color:var(--txt)}
+  .row .v{font-family:var(--mono);color:var(--accent);width:54px;text-align:right}
+  input[type=range]{accent-color:var(--accent)}
+  .btn{font:inherit;font-size:13px;font-weight:600;color:#06121a;background:var(--accent);border:0;border-radius:9px;padding:8px 14px;cursor:pointer}
+  .btn.alt{background:#1c222b;color:var(--txt);border:1px solid var(--edge-hi)}
+  .btn.warn{background:#2a1416;color:#ff9a9a;border:1px solid #5a2a2e}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .listitem{display:flex;align-items:center;gap:10px;background:#0d1117;border:1px solid var(--edge);border-radius:9px;padding:8px 10px;margin-bottom:7px}
+  .listitem .meta{flex:1}
+  .listitem .meta .t{font-size:13px}
+  .listitem .meta .s{font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:30;background:var(--panel-solid);border:1px solid var(--edge-hi);
+    border-radius:10px;padding:9px 14px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;font-family:var(--mono)}
+  .toast.show{opacity:1;bottom:84px}
+  .kbd{font-family:var(--mono);background:#1c222b;border:1px solid var(--edge);border-radius:4px;padding:0 5px;font-size:11px}
+  .help-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;font-size:12.5px}
+  .help-grid div{padding:2px 0;border-bottom:1px dashed rgba(255,255,255,.06)}
+  .help-grid code{font-family:var(--mono);color:var(--accent2)}
+  .section-title{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--dim);margin:14px 0 6px;font-family:var(--mono)}
+  @media (max-width:520px){ #hud{font-size:10px} .slot{width:40px;height:40px} }
+</style>
 </head>
 <body>
-    <div class="crosshair">
-        <div class="crosshair-dot"></div>
-    </div>
+<div id="app"></div>
+<div id="cross"></div>
 
-    <div id="hud-top-left" class="ui-panel">
-        <div id="hud-block-info"></div>
-        <div id="hud-coords"></div>
-        <div id="hud-tool-status"></div>
-    </div>
+<div id="hud">
+  <div>xyz <b id="pos">0 0 0</b> &nbsp; <span class="tag" id="modeTag">FLY</span></div>
+  <div>block <b id="curBlock">grass</b> &nbsp; fps <b id="fps">0</b></div>
+  <div id="selInfo" style="color:#62d0ff"></div>
+</div>
 
-    <div id="hud-block-bar" class="ui-panel"></div>
+<div id="tools">
+  <div class="tbtn" id="btnPalette">Blocks</div>
+  <div class="tbtn" id="btnConsole">Console</div>
+  <div class="tbtn" id="btnSchem">Schematics</div>
+  <div class="tbtn" id="btnSettings">⚙</div>
+  <div class="tbtn" id="btnHelp">?</div>
+</div>
 
-    <div id="command-input-container" class="ui-panel">
-        <input type="text" id="command-input" placeholder="Type command and press Enter (T to toggle, Esc to close)">
-        <div class="command-feedback" id="command-feedback"></div>
-    </div>
+<div id="hotbar"></div>
 
-    <div id="schematic-panel" class="ui-panel"></div>
+<div id="console">
+  <div id="log"></div>
+  <div id="cmdrow">
+    <input id="cmd" autocomplete="off" spellcheck="false" placeholder="//set stone   ·   //sphere glass 6   ·   //help   (Enter to run, Esc to close)">
+  </div>
+</div>
 
-    <div id="fps-counter">FPS: 60</div>
+<div id="startHint">
+  <h1>VoxelForge</h1>
+  <div class="sub">A voxel builder with smooth lighting, WorldEdit & schematics.</div>
+  <button id="playBtn">Click to play</button>
+  <div class="keys">
+    <kbd>WASD</kbd> move &nbsp; <kbd>Space</kbd>/<kbd>Shift</kbd> up·down<br>
+    <kbd>Mouse</kbd> look &nbsp; <kbd>L-click</kbd> break &nbsp; <kbd>R-click</kbd> place<br>
+    <kbd>1-9</kbd> hotbar &nbsp; <kbd>Wheel</kbd> cycle &nbsp; <kbd>B</kbd> all blocks<br>
+    <kbd>T</kbd> console &nbsp; <kbd>F</kbd> fly/walk &nbsp; <kbd>Esc</kbd> release mouse
+  </div>
+</div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script>
-        // ============================================================================
-        // 1. THREE.JS SETUP
-        // ============================================================================
+<!-- modals -->
+<div class="modal" id="mPalette"><div class="sheet">
+  <span class="x" data-close>×</span><h2>Blocks</h2>
+  <div class="desc">Click a block to load it into your active hotbar slot.</div>
+  <div class="grid" id="paletteGrid"></div>
+</div></div>
 
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x87ceeb);
-        scene.fog = new THREE.Fog(0x87ceeb, 200, 300);
+<div class="modal" id="mSettings"><div class="sheet">
+  <span class="x" data-close>×</span><h2>Settings</h2>
+  <div class="desc">Tune for your hardware. Lower render distance & shadows if it stutters.</div>
+  <div class="row"><label>Render distance</label><input type="range" id="sRender" min="2" max="12" step="1"><span class="v" id="vRender"></span></div>
+  <div class="row"><label>Field of view</label><input type="range" id="sFov" min="60" max="100" step="1"><span class="v" id="vFov"></span></div>
+  <div class="row"><label>Move speed</label><input type="range" id="sSpeed" min="4" max="40" step="1"><span class="v" id="vSpeed"></span></div>
+  <div class="row"><label>Smooth lighting (AO)</label><input type="checkbox" id="sAo" checked></div>
+  <div class="row"><label>Sun shadows</label><input type="checkbox" id="sShadow" checked></div>
+  <div class="row"><label>Clouds</label><input type="checkbox" id="sClouds" checked></div>
+</div></div>
 
-        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.set(64, 40, 64);
+<div class="modal" id="mSchem"><div class="sheet">
+  <span class="x" data-close>×</span><h2>Schematics & World</h2>
+  <div class="desc">Like Litematica: copy a selection, save it, then stamp it anywhere as a ghost preview.</div>
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFShadowShadowMap;
-        document.body.appendChild(renderer.domElement);
+  <div class="section-title">Saved schematics</div>
+  <div id="schemList"><div style="color:var(--dim);font-size:12px">None yet — make a selection with <span class="kbd">//pos1</span>/<span class="kbd">//pos2</span> then <span class="kbd">//copy</span>.</div></div>
+  <div class="btnrow">
+    <button class="btn alt" id="schemImport">Import .json</button>
+    <input type="file" id="schemFile" accept=".json" style="display:none">
+  </div>
 
-        // Lighting
-        const light = new THREE.DirectionalLight(0xffffff, 0.8);
-        light.position.set(100, 100, 100);
-        light.target.position.set(64, 0, 64);
-        light.castShadow = true;
-        light.shadow.mapSize.width = 2048;
-        light.shadow.mapSize.height = 2048;
-        light.shadow.camera.left = -150;
-        light.shadow.camera.right = 150;
-        light.shadow.camera.top = 150;
-        light.shadow.camera.bottom = -150;
-        light.shadow.camera.near = 0.1;
-        light.shadow.camera.far = 500;
-        scene.add(light);
+  <div class="section-title">World</div>
+  <div class="btnrow">
+    <button class="btn" id="worldSave">Save world</button>
+    <button class="btn alt" id="worldLoad">Load saved world</button>
+    <button class="btn alt" id="worldExport">Export .json</button>
+    <button class="btn alt" id="worldImport">Import .json</button>
+    <input type="file" id="worldFile" accept=".json" style="display:none">
+    <button class="btn warn" id="worldNew">New flat world</button>
+  </div>
+</div></div>
 
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
-        scene.add(ambientLight);
+<div class="modal" id="mHelp"><div class="sheet">
+  <span class="x" data-close>×</span><h2>Controls & commands</h2>
+  <div class="desc">WorldEdit-style commands run from the console (<span class="kbd">T</span>). Most accept a block name like <code>stone</code>, <code>glass</code>, <code>air</code>.</div>
+  <div class="section-title">Movement</div>
+  <div class="help-grid">
+    <div><code>WASD</code> move</div><div><code>Space / Shift</code> up / down</div>
+    <div><code>F</code> toggle fly / walk</div><div><code>Ctrl</code> sprint</div>
+    <div><code>L-click</code> break block</div><div><code>R-click</code> place block</div>
+    <div><code>1-9 / wheel</code> hotbar</div><div><code>B</code> open all blocks</div>
+  </div>
+  <div class="section-title">WorldEdit commands</div>
+  <div class="help-grid">
+    <div><code>//pos1</code> · <code>//pos2</code></div><div>set selection corners (at targeted block)</div>
+    <div><code>//set &lt;block&gt;</code></div><div>fill selection</div>
+    <div><code>//walls &lt;block&gt;</code></div><div>only the side walls</div>
+    <div><code>//faces &lt;block&gt;</code></div><div>hollow box (all 6 sides)</div>
+    <div><code>//hollow &lt;block&gt;</code></div><div>shell, keep inside empty</div>
+    <div><code>//replace &lt;from&gt; &lt;to&gt;</code></div><div>swap blocks in selection</div>
+    <div><code>//sphere &lt;block&gt; &lt;r&gt;</code></div><div>sphere at your feet</div>
+    <div><code>//cyl &lt;block&gt; &lt;r&gt; [h]</code></div><div>cylinder at your feet</div>
+    <div><code>//copy</code> · <code>//paste</code></div><div>copy selection / ghost-stamp it</div>
+    <div><code>//stack &lt;n&gt; [dir]</code></div><div>repeat selection n times</div>
+    <div><code>//move &lt;n&gt; [dir]</code></div><div>shift selection contents</div>
+    <div><code>//undo</code> · <code>//redo</code></div><div>step history</div>
+    <div><code>/clear</code></div><div>clear selection markers</div>
+    <div><code>/tp x y z</code></div><div>teleport</div>
+  </div>
+  <div class="section-title">Schematic ghost (paste) mode</div>
+  <div class="help-grid">
+    <div><code>R</code></div><div>rotate 90°</div>
+    <div><code>L-click / Enter</code></div><div>stamp into world</div>
+    <div><code>Esc</code></div><div>cancel</div>
+  </div>
+</div></div>
 
-        // ============================================================================
-        // 2. BLOCK TEXTURE GENERATOR (50 BLOCKS)
-        // ============================================================================
+<div class="toast" id="toast"></div>
 
-        const BLOCK_NAMES = [
-            'Air', 'Grass', 'Dirt', 'Stone', 'Stone Brick', 'Mossy Cobblestone', 
-            'Cobblestone', 'Gravel', 'Sand', 'Sandstone', 'Red Sand',
-            'Oak Planks', 'Spruce Planks', 'Birch Planks', 'Jungle Planks', 'Dark Oak Planks',
-            'Acacia Planks', 'Oak Log', 'Spruce Log', 'Birch Log', 'Leaves',
-            'Coal Ore', 'Iron Ore', 'Gold Ore', 'Diamond Ore', 'Emerald Ore',
-            'Lapis Lazuli', 'Redstone Ore', 'Nether Quartz', 'Nether Gold Ore', 'Ancient Debris',
-            'Royal Brick', 'Finished Wood', 'Glass', 'Shiny Gold', 'Obsidian',
-            'Ice', 'Brick Block', 'Terracotta', 'Glazed Terracotta', 'Concrete',
-            'Lava', 'Water', 'Sponge', 'TNT', 'Bookshelf',
-            'Hay Bale', 'Slime Block', 'Honeycomb Block', 'Bone Block', 'Purpur Block'
-        ];
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ============================================================================
+   VoxelForge — a voxel building sandbox
+   World  = sparse Map "x,y,z" -> blockId   (like a spreadsheet of cubes)
+   Render = per-chunk meshing, only visible faces, ambient occlusion baked in
+   Tools  = WorldEdit commands + Schematica-style copy / save / ghost-paste
+============================================================================ */
+const THREE_ = THREE;
 
-        function createBlockTexture(blockId, size = 16) {
-            const canvas = document.createElement('canvas');
-            canvas.width = size;
-            canvas.height = size;
-            const ctx = canvas.getContext('2d');
+/* ---------- block definitions ------------------------------------------- */
+// each block: name, tiles {top,side,bottom} (filled after atlas build), class
+// class: 'opaque' | 'glass' | 'water' | 'leaves'
+const BLOCKS = [
+  null, // 0 = air
+  {id:1, name:'grass',     tex:['grass_top','grass_side','dirt'],   cls:'opaque'},
+  {id:2, name:'dirt',      tex:['dirt'],                            cls:'opaque'},
+  {id:3, name:'stone',     tex:['stone'],                           cls:'opaque'},
+  {id:4, name:'cobble',    tex:['cobble'],                          cls:'opaque'},
+  {id:5, name:'planks',    tex:['planks'],                          cls:'opaque'},
+  {id:6, name:'log',       tex:['log_top','log_side','log_top'],    cls:'opaque'},
+  {id:7, name:'leaves',    tex:['leaves'],                          cls:'leaves'},
+  {id:8, name:'sand',      tex:['sand'],                            cls:'opaque'},
+  {id:9, name:'glass',     tex:['glass'],                           cls:'glass'},
+  {id:10,name:'water',     tex:['water'],                           cls:'water'},
+  {id:11,name:'brick',     tex:['brick'],                           cls:'opaque'},
+  {id:12,name:'glowstone', tex:['glow'],                            cls:'opaque', emissive:0.9},
+  {id:13,name:'snow',      tex:['snow'],                            cls:'opaque'},
+  {id:14,name:'obsidian',  tex:['obsidian'],                        cls:'opaque'},
+  {id:15,name:'netherrack',tex:['nether'],                          cls:'opaque'},
+  {id:16,name:'gravel',    tex:['gravel'],                          cls:'opaque'},
+  {id:17,name:'gold',      tex:['gold'],                            cls:'opaque'},
+  {id:18,name:'diamond',   tex:['diamond'],                         cls:'opaque'},
+  {id:19,name:'stonebrick',tex:['stonebrick'],                      cls:'opaque'},
+  {id:20,name:'wool_red',  tex:['wool_red'],                        cls:'opaque'},
+  {id:21,name:'wool_blue', tex:['wool_blue'],                       cls:'opaque'},
+  {id:22,name:'wool_white',tex:['wool_white'],                      cls:'opaque'},
+  {id:23,name:'wool_black',tex:['wool_black'],                      cls:'opaque'},
+  {id:24,name:'lamp',      tex:['lamp'],                            cls:'opaque', emissive:0.8},
+];
+const NAME2ID = {}; BLOCKS.forEach(b=>{ if(b){ NAME2ID[b.name]=b.id; }});
+NAME2ID['air']=0; NAME2ID['planks']=5; NAME2ID['wood']=6; NAME2ID['cobblestone']=4; NAME2ID['stonebricks']=19;
+function blockClass(id){ return id?BLOCKS[id].cls:'air'; }
+function isOpaque(id){ return id!==0 && BLOCKS[id].cls==='opaque' || (id!==0 && BLOCKS[id].cls==='leaves'); }
+function isSolidForRay(id){ return id!==0; } // all blocks block the ray
 
-            const blockDefs = {
-                0: () => { ctx.fillStyle = 'rgba(255,255,255,0)'; ctx.fillRect(0, 0, size, size); },
-                1: () => {
-                    ctx.fillStyle = '#2d5016';
-                    ctx.fillRect(0, 0, size, size);
-                    for (let i = 0; i < 3; i++) {
-                        ctx.fillStyle = ['#3a7a1f', '#4a9a2f', '#2d5016'][i];
-                        for (let j = 0; j < 5; j++) {
-                            ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                        }
-                    }
-                },
-                2: () => {
-                    ctx.fillStyle = '#6b4423';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#5a3a1a';
-                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
-                },
-                3: () => {
-                    ctx.fillStyle = '#808080';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#707070';
-                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                4: () => {
-                    ctx.fillStyle = '#8B8B8B';
-                    for (let x = 0; x < size; x += 4) {
-                        for (let y = 0; y < size; y += 4) {
-                            ctx.fillStyle = ((x + y) / 4) % 2 === 0 ? '#8B8B8B' : '#7A7A7A';
-                            ctx.fillRect(x, y, 4, 4);
-                        }
-                    }
-                },
-                5: () => {
-                    ctx.fillStyle = '#7A7A7A';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#4a7a3a';
-                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                6: () => {
-                    ctx.fillStyle = '#6B6B6B';
-                    for (let i = 0; i < size; i += 4) {
-                        ctx.fillStyle = i % 8 === 0 ? '#5A5A5A' : '#7B7B7B';
-                        ctx.fillRect(i, 0, 2, size);
-                    }
-                },
-                7: () => {
-                    ctx.fillStyle = '#888888';
-                    for (let i = 0; i < 20; i++) {
-                        ctx.fillStyle = ['#808080', '#888888', '#707070'][Math.floor(Math.random() * 3)];
-                        ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                    }
-                },
-                8: () => {
-                    ctx.fillStyle = '#DAA520';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#C9932F';
-                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                9: () => {
-                    ctx.fillStyle = '#DEB887';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#CD853F';
-                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 3, 3);
-                },
-                10: () => {
-                    ctx.fillStyle = '#CD5C5C';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#B8451C';
-                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                11: () => {
-                    ctx.fillStyle = '#D2B48C';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#C19A6B';
-                    for (let i = 0; i < 3; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                12: () => {
-                    ctx.fillStyle = '#3a4a2a';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#4a5a3a';
-                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                13: () => {
-                    ctx.fillStyle = '#8B7355';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#A0826D';
-                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                14: () => {
-                    ctx.fillStyle = '#C0C0C0';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#D3D3D3';
-                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                15: () => {
-                    ctx.fillStyle = '#2F4F4F';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#3A5A5A';
-                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                16: () => {
-                    ctx.fillStyle = '#8B4513';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#A0522D';
-                    for (let i = 0; i < 3; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                17: () => {
-                    ctx.fillStyle = '#654321';
-                    ctx.fillRect(0, 0, size, size);
-                    for (let i = 0; i < size; i += 8) {
-                        ctx.fillStyle = '#8B5A2B';
-                        ctx.fillRect(i, 0, 2, size);
-                    }
-                },
-                18: () => {
-                    ctx.fillStyle = '#3a2a1a';
-                    ctx.fillRect(0, 0, size, size);
-                    for (let i = 0; i < size; i += 8) {
-                        ctx.fillStyle = '#5a4a3a';
-                        ctx.fillRect(i, 0, 2, size);
-                    }
-                },
-                19: () => {
-                    ctx.fillStyle = '#F5F5DC';
-                    ctx.fillRect(0, 0, size, size);
-                    for (let i = 0; i < size; i += 8) {
-                        ctx.fillStyle = '#FFFACD';
-                        ctx.fillRect(i, 0, 2, size);
-                    }
-                },
-                20: () => {
-                    ctx.fillStyle = '#228B22';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#32CD32';
-                    for (let i = 0; i < 12; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                21: () => {
-                    ctx.fillStyle = '#333333';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#000000';
-                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                22: () => {
-                    ctx.fillStyle = '#CD7F32';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#B87333';
-                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                23: () => {
-                    ctx.fillStyle = '#FFD700';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#FFA500';
-                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                24: () => {
-                    ctx.fillStyle = '#4169E1';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#1E90FF';
-                    for (let i = 0; i < 10; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                25: () => {
-                    ctx.fillStyle = '#50C878';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#00FF00';
-                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                26: () => {
-                    ctx.fillStyle = '#001f3f';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#0074D9';
-                    for (let i = 0; i < 10; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                27: () => {
-                    ctx.fillStyle = '#8B0000';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#FF0000';
-                    for (let i = 0; i < 12; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
-                },
-                28: () => {
-                    ctx.fillStyle = '#F0E68C';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#FFD700';
-                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                29: () => {
-                    ctx.fillStyle = '#FFA500';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#FF6347';
-                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                30: () => {
-                    ctx.fillStyle = '#36454F';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#2F4F4F';
-                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 3, 3);
-                },
-                31: () => {
-                    ctx.fillStyle = '#DC143C';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#FF1744';
-                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 3, 3);
-                },
-                32: () => {
-                    ctx.fillStyle = '#8B4513';
-                    for (let x = 0; x < size; x += 4) {
-                        for (let y = 0; y < size; y += 4) {
-                            ctx.fillStyle = ((x + y) / 4) % 2 === 0 ? '#A0522D' : '#8B4513';
-                            ctx.fillRect(x, y, 4, 4);
-                        }
-                    }
-                },
-                33: () => {
-                    ctx.fillStyle = 'rgba(200, 220, 255, 0.3)';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.strokeStyle = 'rgba(150, 200, 255, 0.5)';
-                    ctx.lineWidth = 1;
-                    ctx.strokeRect(0, 0, size, size);
-                },
-                34: () => {
-                    ctx.fillStyle = '#FFD700';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#FFA500';
-                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                35: () => {
-                    ctx.fillStyle = '#0a0a0a';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#1a1a1a';
-                    for (let i = 0; i < 4; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 3, 3);
-                },
-                36: () => {
-                    ctx.fillStyle = '#E0FFFF';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#FFFFFF';
-                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                37: () => {
-                    ctx.fillStyle = '#CD5C5C';
-                    ctx.fillRect(0, 0, size, size);
-                    for (let i = 0; i < size; i += 4) {
-                        ctx.fillStyle = '#A9301F';
-                        ctx.fillRect(0, i, size, 2);
-                    }
-                },
-                38: () => {
-                    ctx.fillStyle = '#D2691E';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#8B4513';
-                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                39: () => {
-                    ctx.fillStyle = '#FF6B9D';
-                    for (let x = 0; x < size; x += 4) {
-                        for (let y = 0; y < size; y += 4) {
-                            ctx.fillStyle = ((x + y) / 4) % 3 === 0 ? '#FF6B9D' : '#FFB6C1';
-                            ctx.fillRect(x, y, 4, 4);
-                        }
-                    }
-                },
-                40: () => {
-                    ctx.fillStyle = '#A9A9A9';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#808080';
-                    for (let i = 0; i < 6; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                41: () => {
-                    ctx.fillStyle = '#FF4500';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#FFFFFF';
-                    for (let i = 0; i < size; i += 4) {
-                        ctx.fillRect(i, 0, 2, size);
-                    }
-                    for (let i = 0; i < size; i += 4) {
-                        ctx.fillRect(0, i, size, 2);
-                    }
-                },
-                42: () => {
-                    ctx.fillStyle = 'rgba(100, 150, 255, 0.4)';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = 'rgba(100, 180, 255, 0.6)';
-                    for (let i = 0; i < 12; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                43: () => {
-                    ctx.fillStyle = '#FFD700';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#FFA500';
-                    for (let i = 0; i < 10; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                44: () => {
-                    ctx.fillStyle = '#8B4513';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#FFD700';
-                    for (let i = 0; i < size; i += 4) {
-                        ctx.fillRect(0, i, size, 1);
-                    }
-                },
-                45: () => {
-                    ctx.fillStyle = '#FFD700';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#FFA500';
-                    for (let i = 0; i < size; i += 2) {
-                        ctx.fillRect(i, 0, 1, size);
-                    }
-                },
-                46: () => {
-                    ctx.fillStyle = '#C0C0C0';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#D3D3D3';
-                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                47: () => {
-                    ctx.fillStyle = '#00FF00';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#32CD32';
-                    for (let i = 0; i < 12; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                48: () => {
-                    ctx.fillStyle = '#FFD700';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#FFA500';
-                    for (let i = 0; i < 10; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-                49: () => {
-                    ctx.fillStyle = '#DEB887';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#D2B48C';
-                    for (let i = 0; i < 8; i++) ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-                },
-            };
+/* ---------- texture atlas (procedural pixel art) ------------------------ */
+const TILE=16, ATLAS_COLS=8;
+const tileNames=[];
+['grass_top','grass_side','dirt','stone','cobble','planks','log_top','log_side',
+ 'leaves','sand','glass','water','brick','glow','snow','obsidian','nether','gravel',
+ 'gold','diamond','stonebrick','wool_red','wool_blue','wool_white','wool_black','lamp'
+].forEach(n=>tileNames.push(n));
+const tileIndex={}; tileNames.forEach((n,i)=>tileIndex[n]=i);
+const ATLAS_ROWS=Math.ceil(tileNames.length/ATLAS_COLS);
 
-            if (blockDefs[blockId]) {
-                blockDefs[blockId]();
-            } else {
-                ctx.fillStyle = '#FF00FF';
-                ctx.fillRect(0, 0, size, size);
-            }
+const atlasCanvas=document.createElement('canvas');
+atlasCanvas.width=ATLAS_COLS*TILE; atlasCanvas.height=ATLAS_ROWS*TILE;
+const actx=atlasCanvas.getContext('2d');
 
-            const texture = new THREE.CanvasTexture(canvas);
-            texture.magFilter = THREE.NearestFilter;
-            texture.minFilter = THREE.NearestFilter;
-            return texture;
+function rnd(s){ // deterministic-ish per-call jitter is fine here
+  return Math.random();
+}
+function shade(hex,m){ // multiply rgb by m
+  const r=Math.min(255,Math.round((hex>>16&255)*m));
+  const g=Math.min(255,Math.round((hex>>8&255)*m));
+  const b=Math.min(255,Math.round((hex&255)*m));
+  return `rgb(${r},${g},${b})`;
+}
+function paintNoise(ox,oy,base,vary){
+  for(let y=0;y<TILE;y++)for(let x=0;x<TILE;x++){
+    const m=1+(Math.random()-0.5)*vary;
+    actx.fillStyle=shade(base,m); actx.fillRect(ox+x,oy+y,1,1);
+  }
+}
+function px(ox,oy,x,y,col){ actx.fillStyle=col; actx.fillRect(ox+x,oy+y,1,1); }
+function paintTile(name){
+  const i=tileIndex[name]; const ox=(i%ATLAS_COLS)*TILE, oy=Math.floor(i/ATLAS_COLS)*TILE;
+  switch(name){
+    case 'grass_top': paintNoise(ox,oy,0x5fae3a,0.18); break;
+    case 'grass_side':
+      paintNoise(ox,oy,0x8a6038,0.16);
+      for(let x=0;x<TILE;x++){ const h=3+Math.floor(Math.random()*2);
+        for(let y=0;y<h;y++) px(ox,oy,x,y,shade(0x5fae3a,1+(Math.random()-0.5)*0.2)); }
+      break;
+    case 'dirt': paintNoise(ox,oy,0x8a6038,0.18); break;
+    case 'stone': paintNoise(ox,oy,0x8b8f95,0.12); break;
+    case 'cobble':
+      paintNoise(ox,oy,0x7d8085,0.14);
+      for(let k=0;k<10;k++){ const x=Math.floor(Math.random()*14),y=Math.floor(Math.random()*14);
+        actx.fillStyle=shade(0x60636a,1); actx.fillRect(ox+x,oy+y,2+Math.floor(Math.random()*2),2); }
+      break;
+    case 'planks':
+      paintNoise(ox,oy,0xb9894e,0.10);
+      for(let y=0;y<TILE;y+=4){ for(let x=0;x<TILE;x++) px(ox,oy,x,y,shade(0x7a5a33,1)); }
+      for(let y=0;y<TILE;y+=4){ const sx=(y/4%2)?8:0; px(ox,oy,(sx)%16,y+2,shade(0x7a5a33,1)); }
+      break;
+    case 'log_top':
+      paintNoise(ox,oy,0xc69a5e,0.08);
+      for(let r=2;r<8;r+=2){ actx.strokeStyle=shade(0x8a6a3c,1); actx.beginPath();
+        actx.arc(ox+8,oy+8,r,0,7); actx.stroke(); }
+      break;
+    case 'log_side':
+      paintNoise(ox,oy,0x6e4d2a,0.12);
+      for(let x=2;x<TILE;x+=4){ for(let y=0;y<TILE;y++) px(ox,oy,x,y,shade(0x4f371d,1)); }
+      break;
+    case 'leaves': paintNoise(ox,oy,0x3f8a30,0.30);
+      for(let k=0;k<18;k++) px(ox,oy,Math.floor(Math.random()*16),Math.floor(Math.random()*16),shade(0x2c6022,1)); break;
+    case 'sand': paintNoise(ox,oy,0xe4d6a0,0.08); break;
+    case 'glass':
+      // mostly transparent with a frame
+      actx.clearRect(ox,oy,TILE,TILE);
+      actx.fillStyle='rgba(190,225,240,0.16)'; actx.fillRect(ox,oy,TILE,TILE);
+      actx.fillStyle='rgba(220,240,250,0.55)';
+      actx.fillRect(ox,oy,TILE,1); actx.fillRect(ox,oy+TILE-1,TILE,1);
+      actx.fillRect(ox,oy,1,TILE); actx.fillRect(ox+TILE-1,oy,1,TILE);
+      actx.fillStyle='rgba(255,255,255,0.5)'; actx.fillRect(ox+2,oy+2,4,1);
+      break;
+    case 'water': paintNoise(ox,oy,0x2b6fd1,0.10); break;
+    case 'brick':
+      paintNoise(ox,oy,0x9e4a3a,0.08);
+      actx.fillStyle=shade(0xcfc6bd,1);
+      for(let y=0;y<TILE;y+=4) actx.fillRect(ox,oy+y,TILE,1);
+      for(let y=0;y<TILE;y+=8){ for(let x=0;x<TILE;x+=8) actx.fillRect(ox+x,oy+y,1,4); }
+      for(let y=4;y<TILE;y+=8){ for(let x=4;x<TILE;x+=8) actx.fillRect(ox+x,oy+y,1,4); }
+      break;
+    case 'glow': paintNoise(ox,oy,0xf6e27a,0.10);
+      for(let k=0;k<8;k++) px(ox,oy,Math.floor(Math.random()*16),Math.floor(Math.random()*16),'rgb(255,250,210)'); break;
+    case 'snow': paintNoise(ox,oy,0xeef3f8,0.05); break;
+    case 'obsidian': paintNoise(ox,oy,0x241733,0.25);
+      for(let k=0;k<6;k++) px(ox,oy,Math.floor(Math.random()*16),Math.floor(Math.random()*16),shade(0x6a4aa0,1)); break;
+    case 'nether': paintNoise(ox,oy,0x6e2526,0.22); break;
+    case 'gravel': paintNoise(ox,oy,0x8f8a84,0.20); break;
+    case 'gold': paintNoise(ox,oy,0xf2cf52,0.10);
+      actx.fillStyle='rgba(255,255,220,0.6)'; actx.fillRect(ox+2,oy+2,3,3); break;
+    case 'diamond': paintNoise(ox,oy,0x66e6e0,0.12);
+      actx.fillStyle='rgba(255,255,255,0.7)'; actx.fillRect(ox+3,oy+3,2,2); actx.fillRect(ox+10,oy+9,2,2); break;
+    case 'stonebrick':
+      paintNoise(ox,oy,0x8b8f95,0.08);
+      actx.fillStyle=shade(0x595d63,1);
+      actx.fillRect(ox,oy+7,TILE,1); actx.fillRect(ox+7,oy,1,8); actx.fillRect(ox+3,oy+8,1,8); actx.fillRect(ox+11,oy+8,1,8);
+      break;
+    case 'wool_red': paintNoise(ox,oy,0xc23b3b,0.08); break;
+    case 'wool_blue': paintNoise(ox,oy,0x3b63c2,0.08); break;
+    case 'wool_white': paintNoise(ox,oy,0xe8eaee,0.05); break;
+    case 'wool_black': paintNoise(ox,oy,0x23262b,0.10); break;
+    case 'lamp': paintNoise(ox,oy,0xf7d27a,0.06);
+      actx.fillStyle=shade(0xb98a3a,1);
+      actx.fillRect(ox,oy+7,TILE,1); actx.fillRect(ox+7,oy,1,TILE); break;
+  }
+}
+tileNames.forEach(paintTile);
+
+const atlasTex=new THREE_.CanvasTexture(atlasCanvas);
+atlasTex.magFilter=THREE_.NearestFilter; atlasTex.minFilter=THREE_.NearestFilter;
+atlasTex.generateMipmaps=false; atlasTex.encoding=THREE_.sRGBEncoding;
+
+// resolve block tile indices -> atlas indices
+function tileIdx(t){ return tileIndex[t]; }
+function blockTiles(id){
+  const b=BLOCKS[id], t=b.tex;
+  if(t.length===1) return {top:tileIdx(t[0]),side:tileIdx(t[0]),bottom:tileIdx(t[0])};
+  return {top:tileIdx(t[0]),side:tileIdx(t[1]),bottom:tileIdx(t[2])};
+}
+const BLOCK_TILES=BLOCKS.map((b,i)=> b?blockTiles(i):null);
+
+// uv rect for an atlas tile index (with tiny inset to stop bleeding)
+const PAD=0.5/ (ATLAS_COLS*TILE); // half pixel in U
+function tileUV(idx){
+  const c=idx%ATLAS_COLS, r=Math.floor(idx/ATLAS_COLS);
+  const u0=c/ATLAS_COLS + PAD, u1=(c+1)/ATLAS_COLS - PAD;
+  const v1=1-(r/ATLAS_ROWS) - PAD, v0=1-((r+1)/ATLAS_ROWS) + PAD;
+  return [u0,v0,u1,v1];
+}
+
+/* ---------- face geometry tables (known-good winding + normals) --------- */
+// + AO axes so we can sample corner occlusion
+const FACES=[
+  { dir:[-1,0,0], u:[0,0,1], v:[0,1,0], which:'side',
+    corners:[ {pos:[0,1,0],uv:[0,1]},{pos:[0,0,0],uv:[0,0]},{pos:[0,1,1],uv:[1,1]},{pos:[0,0,1],uv:[1,0]} ] },
+  { dir:[1,0,0], u:[0,0,-1], v:[0,1,0], which:'side',
+    corners:[ {pos:[1,1,1],uv:[0,1]},{pos:[1,0,1],uv:[0,0]},{pos:[1,1,0],uv:[1,1]},{pos:[1,0,0],uv:[1,0]} ] },
+  { dir:[0,-1,0], u:[1,0,0], v:[0,0,-1], which:'bottom',
+    corners:[ {pos:[1,0,1],uv:[1,0]},{pos:[0,0,1],uv:[0,0]},{pos:[1,0,0],uv:[1,1]},{pos:[0,0,0],uv:[0,1]} ] },
+  { dir:[0,1,0], u:[-1,0,0], v:[0,0,1], which:'top',
+    corners:[ {pos:[0,1,1],uv:[1,1]},{pos:[1,1,1],uv:[0,1]},{pos:[0,1,0],uv:[1,0]},{pos:[1,1,0],uv:[0,0]} ] },
+  { dir:[0,0,-1], u:[-1,0,0], v:[0,1,0], which:'side',
+    corners:[ {pos:[1,0,0],uv:[0,0]},{pos:[0,0,0],uv:[1,0]},{pos:[1,1,0],uv:[0,1]},{pos:[0,1,0],uv:[1,1]} ] },
+  { dir:[0,0,1], u:[1,0,0], v:[0,1,0], which:'side',
+    corners:[ {pos:[0,0,1],uv:[0,0]},{pos:[1,0,1],uv:[1,0]},{pos:[0,1,1],uv:[0,1]},{pos:[1,1,1],uv:[1,1]} ] },
+];
+// face brightness (top brightest -> bottom darkest): the cheap "directional light" of voxels
+const FACE_SHADE={top:1.0, side:0.80, bottom:0.62};
+// AO brightness ramp for 0..3 exposure
+const AO_RAMP=[0.55,0.72,0.86,1.0];
+
+/* ---------- world data -------------------------------------------------- */
+const CS=16; // chunk size
+const world=new Map();              // "x,y,z" -> id
+const chunkBlocks=new Map();        // "cx,cy,cz" -> Set(keys)
+const WORLD_MIN_Y=-8, WORLD_MAX_Y=120;
+
+function key(x,y,z){ return x+','+y+','+z; }
+function ckey(cx,cy,cz){ return cx+','+cy+','+cz; }
+function chunkOf(x,y,z){ return ckey(Math.floor(x/CS),Math.floor(y/CS),Math.floor(z/CS)); }
+function getBlock(x,y,z){ return world.get(key(x,y,z))||0; }
+
+const dirtyChunks=new Set();
+function markDirtyAround(x,y,z){
+  // dirty this chunk plus neighbours touching it (so AO/culling across borders updates)
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-1;dz<=1;dz++){
+    dirtyChunks.add(chunkOf(x+dx,y+dy,z+dz));
+  }
+}
+function setBlock(x,y,z,id,noDirty){
+  if(y<WORLD_MIN_Y||y>WORLD_MAX_Y) return;
+  const k=key(x,y,z), ck=chunkOf(x,y,z);
+  const cur=world.get(k)||0;
+  if(cur===id) return;
+  if(id===0){ world.delete(k); const s=chunkBlocks.get(ck); if(s){s.delete(k); if(!s.size)chunkBlocks.delete(ck);} }
+  else{ world.set(k,id); let s=chunkBlocks.get(ck); if(!s){s=new Set();chunkBlocks.set(ck,s);} s.add(k); }
+  if(!noDirty) markDirtyAround(x,y,z);
+}
+
+/* ---------- scene / renderer ------------------------------------------- */
+const app=document.getElementById('app');
+const renderer=new THREE_.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputEncoding=THREE_.sRGBEncoding;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE_.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const scene=new THREE_.Scene();
+const HORIZON=0xbcd6ec;
+scene.fog=new THREE_.Fog(HORIZON, CS*4, CS*9);
+const camera=new THREE_.PerspectiveCamera(75,innerWidth/innerHeight,0.05,1000);
+camera.position.set(8,28,8);
+
+// sky dome (gradient)
+const skyGeo=new THREE_.SphereGeometry(600,24,16);
+const skyMat=new THREE_.ShaderMaterial({
+  side:THREE_.BackSide, depthWrite:false,
+  uniforms:{ top:{value:new THREE_.Color(0x4a93e8)}, bot:{value:new THREE_.Color(HORIZON)} },
+  vertexShader:`varying vec3 wp; void main(){ wp=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`varying vec3 wp; uniform vec3 top; uniform vec3 bot;
+    void main(){ float h=clamp((normalize(wp).y+0.15)/0.9,0.0,1.0); gl_FragColor=vec4(mix(bot,top,h),1.0);}`
+});
+const sky=new THREE_.Mesh(skyGeo,skyMat); scene.add(sky);
+
+// lights
+const hemi=new THREE_.HemisphereLight(0xdff0ff,0x4a5040,0.75); scene.add(hemi);
+const sun=new THREE_.DirectionalLight(0xfff2d8,0.95);
+sun.position.set(60,100,40); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+const sc=sun.shadow.camera; sc.near=1; sc.far=320; sc.left=-90; sc.right=90; sc.top=90; sc.bottom=-90;
+sun.shadow.bias=-0.0006;
+scene.add(sun); scene.add(sun.target);
+const amb=new THREE_.AmbientLight(0xffffff,0.18); scene.add(amb);
+
+// clouds
+let cloudMesh=null;
+(function makeClouds(){
+  const cc=document.createElement('canvas'); cc.width=cc.height=256;
+  const cx=cc.getContext('2d'); cx.clearRect(0,0,256,256);
+  for(let i=0;i<26;i++){ const x=Math.random()*256,y=Math.random()*256,r=18+Math.random()*40;
+    const g=cx.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,'rgba(255,255,255,0.9)'); g.addColorStop(1,'rgba(255,255,255,0)');
+    cx.fillStyle=g; cx.beginPath(); cx.arc(x,y,r,0,7); cx.fill(); }
+  const t=new THREE_.CanvasTexture(cc); t.wrapS=t.wrapT=THREE_.RepeatWrapping; t.repeat.set(6,6);
+  const m=new THREE_.Mesh(new THREE_.PlaneGeometry(1400,1400),
+    new THREE_.MeshBasicMaterial({map:t,transparent:true,opacity:0.55,depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.position.y=78; cloudMesh=m; scene.add(m);
+})();
+
+/* ---------- chunk meshes ----------------------------------------------- */
+const matOpaque=new THREE_.MeshLambertMaterial({map:atlasTex,vertexColors:true});
+const matLeaves=new THREE_.MeshLambertMaterial({map:atlasTex,vertexColors:true});
+const matGlass =new THREE_.MeshLambertMaterial({map:atlasTex,vertexColors:true,transparent:true});
+const matWater =new THREE_.MeshLambertMaterial({map:atlasTex,vertexColors:true,transparent:true,opacity:0.72,depthWrite:false});
+const chunkGroup=new THREE_.Group(); scene.add(chunkGroup);
+const chunkMeshes=new Map(); // ck -> {opaque,glass,water}
+let USE_AO=true;
+
+function neighborSolid(x,y,z){ // for AO: counts any non-air as occluder
+  return getBlock(x,y,z)!==0 ? 1:0;
+}
+function vertexAO(s1,s2,c){ if(s1&&s2) return 0; return 3-(s1+s2+c); }
+
+function buildChunk(ck){
+  const old=chunkMeshes.get(ck);
+  if(old){ ['opaque','glass','water','leaves'].forEach(k=>{ if(old[k]){chunkGroup.remove(old[k]); old[k].geometry.dispose();} }); }
+  const set=chunkBlocks.get(ck);
+  if(!set||!set.size){ chunkMeshes.delete(ck); return; }
+
+  const buckets={ opaque:newBuf(), leaves:newBuf(), glass:newBuf(), water:newBuf() };
+  function newBuf(){ return {pos:[],norm:[],col:[],uv:[],idx:[],n:0}; }
+
+  for(const k of set){
+    const [x,y,z]=k.split(',').map(Number);
+    const id=world.get(k); const cls=BLOCKS[id].cls;
+    const tiles=BLOCK_TILES[id];
+    const emissive=BLOCKS[id].emissive||0;
+    for(const f of FACES){
+      const nx=x+f.dir[0],ny=y+f.dir[1],nz=z+f.dir[2];
+      const nb=getBlock(nx,ny,nz);
+      // culling rules
+      if(cls==='opaque'||cls==='leaves'){ if(isOpaque(nb)) continue; }
+      else if(cls==='glass'){ if(nb===id) continue; if(isOpaque(nb)) continue; }
+      else if(cls==='water'){ if(nb===id) continue; if(isOpaque(nb)) continue; }
+
+      const bucket = cls==='leaves'?buckets.leaves : cls==='glass'?buckets.glass : cls==='water'?buckets.water : buckets.opaque;
+      const tileI = f.which==='top'?tiles.top : f.which==='bottom'?tiles.bottom : tiles.side;
+      const [u0,v0,u1,v1]=tileUV(tileI);
+      const base=FACE_SHADE[f.which];
+      const start=bucket.n;
+      for(let i=0;i<4;i++){
+        const c=f.corners[i];
+        bucket.pos.push(x+c.pos[0], y+c.pos[1], z+c.pos[2]);
+        bucket.norm.push(f.dir[0],f.dir[1],f.dir[2]);
+        // uv into atlas
+        const uu = c.uv[0]?u1:u0, vv = c.uv[1]?v1:v0;
+        bucket.uv.push(uu,vv);
+        // ambient occlusion
+        let bright=base;
+        if(USE_AO && cls!=='water'){
+          const su=c.uv[0]?1:-1, sv=c.uv[1]?1:-1;
+          const o1=[nx+f.u[0]*su, ny+f.u[1]*su, nz+f.u[2]*su];
+          const o2=[nx+f.v[0]*sv, ny+f.v[1]*sv, nz+f.v[2]*sv];
+          const oc=[nx+f.u[0]*su+f.v[0]*sv, ny+f.u[1]*su+f.v[1]*sv, nz+f.u[2]*su+f.v[2]*sv];
+          const ao=vertexAO(neighborSolid(...o1),neighborSolid(...o2),neighborSolid(...oc));
+          bright*=AO_RAMP[ao];
         }
-
-        const blockTextures = [];
-        for (let i = 0; i < 50; i++) {
-            blockTextures[i] = createBlockTexture(i, 16);
-        }
-
-        // ============================================================================
-        // 3. VOXEL WORLD STORAGE & MESH MANAGEMENT
-        // ============================================================================
-
-        class VoxelWorld {
-            constructor() {
-                this.voxels = new Map();
-                this.meshes = new Map();
-                this.chunkSize = 16;
-                this.geometry = new THREE.BoxGeometry(1, 1, 1);
-                this.materials = blockTextures.map(tex => new THREE.MeshStandardMaterial({
-                    map: tex,
-                    flatShading: true,
-                    transparent: [0, 33, 42].includes(blockTextures.indexOf(tex))
-                }));
-
-                this.generateTerrain();
-            }
-
-            generateTerrain() {
-                const simplex = new SimplexNoise();
-                const worldWidth = 128;
-                const worldDepth = 128;
-                const maxHeight = 64;
-
-                for (let x = 0; x < worldWidth; x++) {
-                    for (let z = 0; z < worldDepth; z++) {
-                        let height = Math.floor(30 + simplex.noise(x / 30, z / 30) * 20);
-                        height = Math.max(1, Math.min(maxHeight - 1, height));
-
-                        for (let y = 0; y < height; y++) {
-                            let blockId = 2;
-                            if (y === height - 1) blockId = 1;
-                            else if (y > height - 4) blockId = 2;
-                            else if (y > height - 8) blockId = 3;
-                            else if (Math.random() < 0.05 && y > 10) blockId = 22;
-
-                            this.setBlock(x, y, z, blockId);
-                        }
-                    }
-                }
-            }
-
-            getBlockKey(x, y, z) {
-                return `${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`;
-            }
-
-            getBlock(x, y, z) {
-                const key = this.getBlockKey(x, y, z);
-                return this.voxels.get(key) || 0;
-            }
-
-            setBlock(x, y, z, id) {
-                const key = this.getBlockKey(x, y, z);
-                if (id === 0) {
-                    this.voxels.delete(key);
-                } else {
-                    this.voxels.set(key, id);
-                }
-                this.updateMesh(x, y, z);
-            }
-
-            updateMesh(x, y, z) {
-                const chunkX = Math.floor(x / this.chunkSize);
-                const chunkY = Math.floor(y / this.chunkSize);
-                const chunkZ = Math.floor(z / this.chunkSize);
-
-                for (let dx = -1; dx <= 1; dx++) {
-                    for (let dy = -1; dy <= 1; dy++) {
-                        for (let dz = -1; dz <= 1; dz++) {
-                            this.rebuildChunk(chunkX + dx, chunkY + dy, chunkZ + dz);
-                        }
-                    }
-                }
-            }
-
-            rebuildChunk(chunkX, chunkY, chunkZ) {
-                const chunkKey = `${chunkX},${chunkY},${chunkZ}`;
-                const oldMesh = this.meshes.get(chunkKey);
-                if (oldMesh) {
-                    scene.remove(oldMesh);
-                    oldMesh.geometry.dispose();
-                }
-
-                const geometries = [];
-                const materialIndices = [];
-
-                const startX = chunkX * this.chunkSize;
-                const startY = chunkY * this.chunkSize;
-                const startZ = chunkZ * this.chunkSize;
-
-                for (let x = startX; x < startX + this.chunkSize; x++) {
-                    for (let y = startY; y < startY + this.chunkSize; y++) {
-                        for (let z = startZ; z < startZ + this.chunkSize; z++) {
-                            const blockId = this.getBlock(x, y, z);
-                            if (blockId === 0) continue;
-
-                            let isVisible = false;
-                            const neighbors = [
-                                this.getBlock(x + 1, y, z) === 0,
-                                this.getBlock(x - 1, y, z) === 0,
-                                this.getBlock(x, y + 1, z) === 0,
-                                this.getBlock(x, y - 1, z) === 0,
-                                this.getBlock(x, y, z + 1) === 0,
-                                this.getBlock(x, y, z - 1) === 0
-                            ];
-
-                            if (neighbors.some(n => n)) {
-                                geometries.push({ x, y, z, blockId });
-                            }
-                        }
-                    }
-                }
-
-                if (geometries.length > 0) {
-                    const group = new THREE.Group();
-                    geometries.forEach(({ x, y, z, blockId }) => {
-                        const mesh = new THREE.Mesh(this.geometry, this.materials[blockId]);
-                        mesh.position.set(x, y, z);
-                        mesh.castShadow = true;
-                        mesh.receiveShadow = true;
-                        group.add(mesh);
-                    });
-
-                    scene.add(group);
-                    this.meshes.set(chunkKey, group);
-                }
-            }
-
-            getWorldData() {
-                const data = {};
-                this.voxels.forEach((id, key) => {
-                    data[key] = id;
-                });
-                return data;
-            }
-        }
-
-        const world = new VoxelWorld();
-
-        // ============================================================================
-        // 4. SIMPLEX NOISE (LIGHTWEIGHT)
-        // ============================================================================
-
-        class SimplexNoise {
-            constructor() {
-                this.p = [];
-                for (let i = 0; i < 256; i++) this.p[i] = Math.floor(Math.random() * 256);
-                this.p = this.p.concat(this.p);
-            }
-
-            fade(t) {
-                return t * t * t * (t * (t * 6 - 15) + 10);
-            }
-
-            lerp(t, a, b) {
-                return a + t * (b - a);
-            }
-
-            grad(hash, x, y, z) {
-                const h = hash & 15;
-                const u = h < 8 ? x : y;
-                const v = h < 8 ? y : z;
-                return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
-            }
-
-            noise(x, y, z = 0) {
-                const xi = Math.floor(x) & 255;
-                const yi = Math.floor(y) & 255;
-                const zi = Math.floor(z) & 255;
-
-                const xf = x - Math.floor(x);
-                const yf = y - Math.floor(y);
-                const zf = z - Math.floor(z);
-
-                const u = this.fade(xf);
-                const v = this.fade(yf);
-                const w = this.fade(zf);
-
-                const aa = this.p[this.p[xi] + yi] + zi;
-                const ab = this.p[this.p[xi] + yi + 1] + zi;
-                const ba = this.p[this.p[xi + 1] + yi] + zi;
-                const bb = this.p[this.p[xi + 1] + yi + 1] + zi;
-
-                const x1 = this.lerp(u, this.grad(this.p[aa], xf, yf, zf), this.grad(this.p[ba], xf - 1, yf, zf));
-                const x2 = this.lerp(u, this.grad(this.p[ab], xf, yf - 1, zf), this.grad(this.p[bb], xf - 1, yf - 1, zf));
-                const y1 = this.lerp(v, x1, x2);
-
-                return (this.lerp(w, y1, 0) + 1) / 2;
-            }
-        }
-
-        // ============================================================================
-        // 5. PLAYER CONTROLLER (FPS)
-        // ============================================================================
-
-        class PlayerController {
-            constructor(camera, world) {
-                this.camera = camera;
-                this.world = world;
-                this.position = camera.position.clone();
-                this.velocity = new THREE.Vector3();
-                this.moveDirection = new THREE.Vector3();
-                this.keys = {};
-                this.isPointerLocked = false;
-
-                this.speed = 0.2;
-                this.sprintSpeed = 0.35;
-                this.jumpForce = 0.5;
-                this.gravity = 0.015;
-                this.playerRadius = 0.4;
-                this.playerHeight = 1.6;
-                this.stepHeight = 0.6;
-                this.onGround = false;
-
-                this.setupEvents();
-                this.raycaster = new THREE.Raycaster();
-                this.raycasterDirection = new THREE.Vector3();
-            }
-
-            setupEvents() {
-                document.addEventListener('keydown', (e) => {
-                    this.keys[e.key.toLowerCase()] = true;
-                    if (e.key === ' ') {
-                        e.preventDefault();
-                        if (this.onGround) this.velocity.y = this.jumpForce;
-                    }
-                });
-
-                document.addEventListener('keyup', (e) => {
-                    this.keys[e.key.toLowerCase()] = false;
-                });
-
-                document.addEventListener('mousedown', (e) => {
-                    if (!this.isPointerLocked) return;
-                    if (e.button === 0) this.breakBlock();
-                    if (e.button === 2) this.placeBlock();
-                });
-
-                document.addEventListener('mousemove', (e) => {
-                    if (!this.isPointerLocked) return;
-                    const moveX = e.movementX || 0;
-                    const moveY = e.movementY || 0;
-                    this.rotateView(moveX, moveY);
-                });
-
-                document.addEventListener('contextmenu', (e) => e.preventDefault());
-
-                document.addEventListener('pointerlockchange', () => {
-                    this.isPointerLocked = document.pointerLockElement === document.body;
-                });
-
-                document.body.addEventListener('click', () => {
-                    if (!this.isPointerLocked) document.body.requestPointerLock();
-                });
-            }
-
-            rotateView(movementX, movementY) {
-                const sensitivity = 0.003;
-                this.camera.rotation.order = 'YXZ';
-                this.camera.rotation.y -= movementX * sensitivity;
-                this.camera.rotation.x -= movementY * sensitivity;
-                this.camera.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, this.camera.rotation.x));
-            }
-
-            update() {
-                const isSprinting = this.keys['shift'];
-                const currentSpeed = isSprinting ? this.sprintSpeed : this.speed;
-
-                this.moveDirection.set(0, 0, 0);
-                if (this.keys['w']) this.moveDirection.z -= currentSpeed;
-                if (this.keys['s']) this.moveDirection.z += currentSpeed;
-                if (this.keys['a']) this.moveDirection.x -= currentSpeed;
-                if (this.keys['d']) this.moveDirection.x += currentSpeed;
-
-                this.moveDirection.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.camera.rotation.y);
-                this.velocity.x = this.moveDirection.x;
-                this.velocity.z = this.moveDirection.z;
-
-                this.velocity.y -= this.gravity;
-                this.velocity.y = Math.max(-0.3, this.velocity.y);
-
-                this.position.add(this.velocity);
-                this.checkCollisions();
-                this.camera.position.copy(this.position);
-                this.camera.position.y += this.playerHeight * 0.5;
-            }
-
-            checkCollisions() {
-                const radius = this.playerRadius;
-                const minX = this.position.x - radius;
-                const maxX = this.position.x + radius;
-                const minY = this.position.y;
-                const maxY = this.position.y + this.playerHeight;
-                const minZ = this.position.z - radius;
-                const maxZ = this.position.z + radius;
-
-                this.onGround = false;
-
-                for (let x = Math.floor(minX); x <= Math.ceil(maxX); x++) {
-                    for (let y = Math.floor(minY); y <= Math.ceil(maxY); y++) {
-                        for (let z = Math.floor(minZ); z <= Math.ceil(maxZ); z++) {
-                            if (this.world.getBlock(x, y, z) === 0) continue;
-
-                            const blockX = x + 0.5;
-                            const blockY = y + 0.5;
-                            const blockZ = z + 0.5;
-
-                            const dx = Math.max(x, Math.min(this.position.x, x + 1)) - this.position.x;
-                            const dy = Math.max(y, Math.min(this.position.y + this.playerHeight * 0.5, y + 1)) - (this.position.y + this.playerHeight * 0.5);
-                            const dz = Math.max(z, Math.min(this.position.z, z + 1)) - this.position.z;
-
-                            const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-
-                            if (distance < radius) {
-                                const normal = new THREE.Vector3(dx, dy, dz).normalize();
-                                this.position.sub(normal.multiplyScalar(radius - distance + 0.01));
-
-                                if (Math.abs(dy) < Math.abs(dx) && Math.abs(dy) < Math.abs(dz)) {
-                                    if (this.velocity.y < 0) {
-                                        this.onGround = true;
-                                        this.velocity.y = 0;
-                                    } else {
-                                        this.velocity.y = 0;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            getRaycastBlock() {
-                this.camera.getWorldDirection(this.raycasterDirection);
-                this.raycaster.set(
-                    new THREE.Vector3(
-                        this.camera.position.x,
-                        this.camera.position.y - this.playerHeight * 0.5,
-                        this.camera.position.z
-                    ),
-                    this.raycasterDirection
-                );
-
-                const range = 8;
-                const step = 0.1;
-                let distance = 0;
-
-                while (distance < range) {
-                    const point = this.raycaster.ray.getPointAt(distance);
-                    const block = this.world.getBlock(point.x, point.y, point.z);
-                    if (block !== 0) {
-                        return {
-                            blockPos: new THREE.Vector3(Math.floor(point.x), Math.floor(point.y), Math.floor(point.z)),
-                            point: point,
-                            distance: distance
-                        };
-                    }
-                    distance += step;
-                }
-
-                return null;
-            }
-
-            breakBlock() {
-                const result = this.getRaycastBlock();
-                if (result) {
-                    this.world.setBlock(result.blockPos.x, result.blockPos.y, result.blockPos.z, 0);
-                    editEngine.addHistory('block_destroy', result.blockPos);
-                }
-            }
-
-            placeBlock() {
-                const result = this.getRaycastBlock();
-                if (result) {
-                    const faceNormal = this.getNormalFromRaycast(result.point, result.blockPos);
-                    const newPos = result.blockPos.clone().add(faceNormal);
-                    if (this.world.getBlock(newPos.x, newPos.y, newPos.z) === 0) {
-                        this.world.setBlock(newPos.x, newPos.y, newPos.z, currentBlock);
-                        editEngine.addHistory('block_place', newPos);
-                    }
-                }
-            }
-
-            getNormalFromRaycast(point, blockPos) {
-                const local = point.clone().sub(blockPos.clone().addScalar(0.5));
-                const absX = Math.abs(local.x);
-                const absY = Math.abs(local.y);
-                const absZ = Math.abs(local.z);
-
-                if (absX > absY && absX > absZ) return local.x > 0 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(-1, 0, 0);
-                if (absY > absZ) return local.y > 0 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, -1, 0);
-                return local.z > 0 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 0, -1);
-            }
-
-            getTargetedBlock() {
-                return this.getRaycastBlock();
-            }
-        }
-
-        const player = new PlayerController(camera, world);
-
-        // ============================================================================
-        // 6. WORLDEDIT ENGINE
-        // ============================================================================
-
-        class WorldEditEngine {
-            constructor(world, player) {
-                this.world = world;
-                this.player = player;
-                this.pos1 = null;
-                this.pos2 = null;
-                this.clipboard = null;
-                this.brushMode = false;
-                this.brushRadius = 3;
-                this.brushBlockId = 1;
-                this.history = [];
-                this.historyIndex = -1;
-                this.maxHistorySize = 30;
-                this.selectionBox = null;
-                this.undoBlocks = [];
-            }
-
-            setPos1(x, y, z) {
-                this.pos1 = new THREE.Vector3(x, y, z);
-                this.updateSelectionBox();
-            }
-
-            setPos2(x, y, z) {
-                this.pos2 = new THREE.Vector3(x, y, z);
-                this.updateSelectionBox();
-            }
-
-            updateSelectionBox() {
-                if (this.selectionBox) scene.remove(this.selectionBox);
-                if (!this.pos1 || !this.pos2) return;
-
-                const min = new THREE.Vector3(
-                    Math.min(this.pos1.x, this.pos2.x),
-                    Math.min(this.pos1.y, this.pos2.y),
-                    Math.min(this.pos1.z, this.pos2.z)
-                );
-                const max = new THREE.Vector3(
-                    Math.max(this.pos1.x, this.pos2.x) + 1,
-                    Math.max(this.pos1.y, this.pos2.y) + 1,
-                    Math.max(this.pos1.z, this.pos2.z) + 1
-                );
-
-                const size = max.clone().sub(min);
-                const box = new THREE.BoxGeometry(size.x, size.y, size.z);
-                const edges = new THREE.EdgesGeometry(box);
-                this.selectionBox = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x00ff00 }));
-                this.selectionBox.position.copy(min.clone().addScalar(0.5));
-                scene.add(this.selectionBox);
-            }
-
-            getRegion() {
-                if (!this.pos1 || !this.pos2) return null;
-                const min = new THREE.Vector3(
-                    Math.min(this.pos1.x, this.pos2.x),
-                    Math.min(this.pos1.y, this.pos2.y),
-                    Math.min(this.pos1.z, this.pos2.z)
-                );
-                const max = new THREE.Vector3(
-                    Math.max(this.pos1.x, this.pos2.x),
-                    Math.max(this.pos1.y, this.pos2.y),
-                    Math.max(this.pos1.z, this.pos2.z)
-                );
-                return { min, max };
-            }
-
-            fillRegion(blockId) {
-                const region = this.getRegion();
-                if (!region) return 'No region selected';
-
-                const blocks = [];
-                for (let x = region.min.x; x <= region.max.x; x++) {
-                    for (let y = region.min.y; y <= region.max.y; y++) {
-                        for (let z = region.min.z; z <= region.max.z; z++) {
-                            const old = this.world.getBlock(x, y, z);
-                            if (old !== blockId) {
-                                this.world.setBlock(x, y, z, blockId);
-                                blocks.push({ x, y, z, old, new: blockId });
-                            }
-                        }
-                    }
-                }
-                this.addHistory('fill', blocks);
-                return `Filled ${blocks.length} blocks`;
-            }
-
-            replaceBlocks(fromId, toId) {
-                const region = this.getRegion();
-                if (!region) return 'No region selected';
-
-                const blocks = [];
-                for (let x = region.min.x; x <= region.max.x; x++) {
-                    for (let y = region.min.y; y <= region.max.y; y++) {
-                        for (let z = region.min.z; z <= region.max.z; z++) {
-                            const old = this.world.getBlock(x, y, z);
-                            if (old === fromId) {
-                                this.world.setBlock(x, y, z, toId);
-                                blocks.push({ x, y, z, old, new: toId });
-                            }
-                        }
-                    }
-                }
-                this.addHistory('replace', blocks);
-                return `Replaced ${blocks.length} blocks`;
-            }
-
-            copyRegion() {
-                const region = this.getRegion();
-                if (!region) return 'No region selected';
-
-                const width = region.max.x - region.min.x + 1;
-                const height = region.max.y - region.min.y + 1;
-                const depth = region.max.z - region.min.z + 1;
-                const data = [];
-
-                for (let x = region.min.x; x <= region.max.x; x++) {
-                    for (let y = region.min.y; y <= region.max.y; y++) {
-                        for (let z = region.min.z; z <= region.max.z; z++) {
-                            data.push(this.world.getBlock(x, y, z));
-                        }
-                    }
-                }
-
-                this.clipboard = { width, height, depth, data, offset: region.min.clone() };
-                return `Copied region ${width}×${height}×${depth}`;
-            }
-
-            pasteRegion() {
-                if (!this.clipboard) return 'Nothing copied';
-
-                const player = this.player;
-                const raycast = player.getRaycastBlock();
-                let pastePos = new THREE.Vector3(
-                    Math.floor(player.camera.position.x),
-                    Math.floor(player.camera.position.y - player.playerHeight * 0.5) - 1,
-                    Math.floor(player.camera.position.z)
-                );
-
-                if (raycast) {
-                    pastePos = raycast.blockPos.clone();
-                    const facing = player.getNormalFromRaycast(raycast.point, raycast.blockPos);
-                    pastePos.add(facing);
-                }
-
-                const { width, height, depth, data } = this.clipboard;
-                const blocks = [];
-                let idx = 0;
-
-                for (let x = 0; x < width; x++) {
-                    for (let y = 0; y < height; y++) {
-                        for (let z = 0; z < depth; z++) {
-                            const blockId = data[idx++];
-                            if (blockId !== 0) {
-                                const wx = pastePos.x + x;
-                                const wy = pastePos.y + y;
-                                const wz = pastePos.z + z;
-                                const old = this.world.getBlock(wx, wy, wz);
-                                this.world.setBlock(wx, wy, wz, blockId);
-                                blocks.push({ x: wx, y: wy, z: wz, old, new: blockId });
-                            }
-                        }
-                    }
-                }
-
-                this.addHistory('paste', blocks);
-                return `Pasted ${blocks.length} blocks`;
-            }
-
-            brushSphere(x, y, z, blockId, radius) {
-                const blocks = [];
-                const radiusSq = radius * radius;
-
-                for (let bx = x - radius; bx <= x + radius; bx++) {
-                    for (let by = y - radius; by <= y + radius; by++) {
-                        for (let bz = z - radius; bz <= z + radius; bz++) {
-                            const dx = bx - x;
-                            const dy = by - y;
-                            const dz = bz - z;
-                            if (dx * dx + dy * dy + dz * dz <= radiusSq) {
-                                const old = this.world.getBlock(bx, by, bz);
-                                if (old !== blockId) {
-                                    this.world.setBlock(bx, by, bz, blockId);
-                                    blocks.push({ x: bx, y: by, z: bz, old, new: blockId });
-                                }
-                            }
-                        }
-                    }
-                }
-
-                return blocks;
-            }
-
-            addHistory(type, data) {
-                this.history = this.history.slice(0, this.historyIndex + 1);
-                this.history.push({ type, data });
-                this.historyIndex++;
-                if (this.history.length > this.maxHistorySize) {
-                    this.history.shift();
-                    this.historyIndex--;
-                }
-            }
-
-            undo() {
-                if (this.historyIndex < 0) return 'Nothing to undo';
-                const entry = this.history[this.historyIndex];
-                this.applyUndo(entry);
-                this.historyIndex--;
-                return 'Undone';
-            }
-
-            redo() {
-                if (this.historyIndex >= this.history.length - 1) return 'Nothing to redo';
-                this.historyIndex++;
-                const entry = this.history[this.historyIndex];
-                this.applyRedo(entry);
-                return 'Redone';
-            }
-
-            applyUndo(entry) {
-                const blocks = Array.isArray(entry.data) ? entry.data : [entry.data];
-                blocks.forEach(block => {
-                    this.world.setBlock(block.x, block.y, block.z, block.old);
-                });
-            }
-
-            applyRedo(entry) {
-                const blocks = Array.isArray(entry.data) ? entry.data : [entry.data];
-                blocks.forEach(block => {
-                    this.world.setBlock(block.x, block.y, block.z, block.new);
-                });
-            }
-        }
-
-        const editEngine = new WorldEditEngine(world, player);
-
-        // ============================================================================
-        // 7. SCHEMATICA MANAGER
-        // ============================================================================
-
-        class SchematicManager {
-            constructor(world) {
-                this.world = world;
-                this.schematics = new Map();
-                this.loadFromStorage();
-            }
-
-            saveSchematic(name, region) {
-                if (!region) return 'No region selected';
-
-                const width = region.max.x - region.min.x + 1;
-                const height = region.max.y - region.min.y + 1;
-                const depth = region.max.z - region.min.z + 1;
-                const data = [];
-
-                for (let x = region.min.x; x <= region.max.x; x++) {
-                    for (let y = region.min.y; y <= region.max.y; y++) {
-                        for (let z = region.min.z; z <= region.max.z; z++) {
-                            data.push(this.world.getBlock(x, y, z));
-                        }
-                    }
-                }
-
-                const schematic = { name, width, height, depth, data, offset: region.min };
-                this.schematics.set(name, schematic);
-                this.saveToStorage();
-                return `Saved schematic: ${name}`;
-            }
-
-            loadSchematic(name, pastePos) {
-                const schematic = this.schematics.get(name);
-                if (!schematic) return `Schematic not found: ${name}`;
-
-                const { width, height, depth, data } = schematic;
-                let idx = 0;
-                let count = 0;
-
-                for (let x = 0; x < width; x++) {
-                    for (let y = 0; y < height; y++) {
-                        for (let z = 0; z < depth; z++) {
-                            const blockId = data[idx++];
-                            if (blockId !== 0) {
-                                const wx = pastePos.x + x;
-                                const wy = pastePos.y + y;
-                                const wz = pastePos.z + z;
-                                this.world.setBlock(wx, wy, wz, blockId);
-                                count++;
-                            }
-                        }
-                    }
-                }
-
-                return `Loaded ${name}: ${count} blocks`;
-            }
-
-            deleteSchematic(name) {
-                this.schematics.delete(name);
-                this.saveToStorage();
-                return `Deleted schematic: ${name}`;
-            }
-
-            listSchematics() {
-                return Array.from(this.schematics.keys());
-            }
-
-            exportSchematic(name) {
-                const schematic = this.schematics.get(name);
-                if (!schematic) return 'Schematic not found';
-
-                const json = JSON.stringify(schematic);
-                const blob = new Blob([json], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `${name}.voxelschem`;
-                a.click();
-                URL.revokeObjectURL(url);
-                return `Exported ${name}`;
-            }
-
-            importSchematic(file) {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    try {
-                        const schematic = JSON.parse(e.target.result);
-                        this.schematics.set(schematic.name, schematic);
-                        this.saveToStorage();
-                        updateSchematicPanel();
-                        feedbackMsg(`Imported: ${schematic.name}`);
-                    } catch (err) {
-                        feedbackMsg('Import failed: invalid file');
-                    }
-                };
-                reader.readAsText(file);
-            }
-
-            saveToStorage() {
-                const data = {};
-                this.schematics.forEach((schem, name) => {
-                    data[name] = schem;
-                });
-                localStorage.setItem('architect3d_schematics', JSON.stringify(data));
-            }
-
-            loadFromStorage() {
-                const data = localStorage.getItem('architect3d_schematics');
-                if (data) {
-                    try {
-                        const parsed = JSON.parse(data);
-                        Object.values(parsed).forEach(schem => {
-                            this.schematics.set(schem.name, schem);
-                        });
-                    } catch (err) {
-                        console.error('Failed to load schematics', err);
-                    }
-                }
-            }
-        }
-
-        const schematicManager = new SchematicManager(world);
-
-        // ============================================================================
-        // 8. UI HANDLERS
-        // ============================================================================
-
-        let currentBlock = 1;
-
-        function feedbackMsg(msg) {
-            const el = document.getElementById('command-feedback');
-            el.textContent = msg;
-            setTimeout(() => { el.textContent = ''; }, 3000);
-        }
-
-        function updateHUD() {
-            const blockName = BLOCK_NAMES[currentBlock] || 'Unknown';
-            document.getElementById('hud-block-info').innerHTML = `Block: ${blockName}`;
-
-            const coords = `X: ${camera.position.x.toFixed(1)}, Y: ${camera.position.y.toFixed(1)}, Z: ${camera.position.z.toFixed(1)}`;
-            document.getElementById('hud-coords').innerHTML = coords;
-
-            const brushStatus = editEngine.brushMode ? `Brush: ON (${editEngine.brushRadius}×)` : 'Brush: OFF';
-            document.getElementById('hud-tool-status').innerHTML = brushStatus;
-        }
-
-        function buildBlockBar() {
-            const bar = document.getElementById('hud-block-bar');
-            bar.innerHTML = '';
-
-            for (let i = 1; i < 50; i++) {
-                const btn = document.createElement('button');
-                btn.className = 'block-button' + (i === currentBlock ? ' active' : '');
-                btn.title = BLOCK_NAMES[i];
-
-                const canvas = document.createElement('canvas');
-                canvas.width = 32;
-                canvas.height = 32;
-                const ctx = canvas.getContext('2d');
-                const img = createBlockTexture(i, 32);
-                ctx.drawImage(img.image, 0, 0, 32, 32);
-
-                btn.appendChild(canvas);
-
-                const label = document.createElement('div');
-                label.className = 'block-button-label';
-                label.textContent = BLOCK_NAMES[i];
-                btn.appendChild(label);
-
-                btn.addEventListener('click', () => {
-                    currentBlock = i;
-                    document.querySelectorAll('.block-button').forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    updateHUD();
-                });
-
-                bar.appendChild(btn);
-            }
-        }
-
-        function updateSchematicPanel() {
-            const panel = document.getElementById('schematic-panel');
-            const list = schematicManager.listSchematics();
-
-            let html = '<h3 style="margin-bottom: 10px;">Schematics (M)</h3>';
-
-            list.forEach(name => {
-                html += `
-                    <div class="schematic-item">
-                        <div class="schematic-item-name">${name}</div>
-                        <div class="schematic-item-buttons">
-                            <button onclick="cmdLoadSchematic('${name}')">Load</button>
-                            <button onclick="cmdDeleteSchematic('${name}')">Delete</button>
-                            <button onclick="cmdExportSchematic('${name}')">Export</button>
-                        </div>
-                    </div>
-                `;
-            });
-
-            html += `
-                <div style="margin-top: 10px;">
-                    <button style="width: 100%; padding: 8px;" onclick="document.getElementById('import-file').click()">Import</button>
-                    <input type="file" id="import-file" style="display:none" accept=".voxelschem,.json" onchange="importFile(event)">
-                </div>
-            `;
-
-            panel.innerHTML = html;
-        }
-
-        function cmdLoadSchematic(name) {
-            const pastePos = new THREE.Vector3(
-                Math.floor(player.camera.position.x),
-                Math.floor(player.camera.position.y - player.playerHeight * 0.5) - 1,
-                Math.floor(player.camera.position.z)
-            );
-            const msg = schematicManager.loadSchematic(name, pastePos);
-            feedbackMsg(msg);
-        }
-
-        function cmdDeleteSchematic(name) {
-            const msg = schematicManager.deleteSchematic(name);
-            feedbackMsg(msg);
-            updateSchematicPanel();
-        }
-
-        function cmdExportSchematic(name) {
-            const msg = schematicManager.exportSchematic(name);
-            feedbackMsg(msg);
-        }
-
-        function importFile(event) {
-            const file = event.target.files[0];
-            if (file) {
-                schematicManager.importSchematic(file);
-            }
-            event.target.value = '';
-        }
-
-        function parseCommand(input) {
-            const parts = input.trim().toLowerCase().split(/\s+/);
-            const cmd = parts[0];
-
-            if (cmd === '//pos1') {
-                const raycast = player.getTargetedBlock();
-                if (raycast) {
-                    editEngine.setPos1(raycast.blockPos.x, raycast.blockPos.y, raycast.blockPos.z);
-                    return `Pos1: ${raycast.blockPos.x}, ${raycast.blockPos.y}, ${raycast.blockPos.z}`;
-                }
-                return 'No block targeted';
-            }
-
-            if (cmd === '//pos2') {
-                const raycast = player.getTargetedBlock();
-                if (raycast) {
-                    editEngine.setPos2(raycast.blockPos.x, raycast.blockPos.y, raycast.blockPos.z);
-                    return `Pos2: ${raycast.blockPos.x}, ${raycast.blockPos.y}, ${raycast.blockPos.z}`;
-                }
-                return 'No block targeted';
-            }
-
-            if (cmd === '//set' && parts.length > 1) {
-                const blockId = parseInt(parts[1]);
-                if (blockId >= 0 && blockId < 50) {
-                    return editEngine.fillRegion(blockId);
-                }
-                return 'Invalid block ID';
-            }
-
-            if (cmd === '//replace' && parts.length > 2) {
-                const fromId = parseInt(parts[1]);
-                const toId = parseInt(parts[2]);
-                if ((fromId >= 0 && fromId < 50) && (toId >= 0 && toId < 50)) {
-                    return editEngine.replaceBlocks(fromId, toId);
-                }
-                return 'Invalid block ID';
-            }
-
-            if (cmd === '//copy') {
-                return editEngine.copyRegion();
-            }
-
-            if (cmd === '//paste') {
-                return editEngine.pasteRegion();
-            }
-
-            if (cmd === '//undo') {
-                return editEngine.undo();
-            }
-
-            if (cmd === '//redo') {
-                return editEngine.redo();
-            }
-
-            if (cmd === '//brush') {
-                if (parts.length > 1 && parts[1] === 'off') {
-                    editEngine.brushMode = false;
-                    return 'Brush disabled';
-                }
-                if (parts.length > 1) {
-                    const blockId = parseInt(parts[1]);
-                    if (blockId >= 0 && blockId < 50) {
-                        editEngine.brushBlockId = blockId;
-                        editEngine.brushMode = true;
-                        editEngine.brushRadius = parts.length > 2 ? Math.max(1, Math.min(5, parseInt(parts[2]))) : 3;
-                        return `Brush enabled: Block ${blockId}, Radius ${editEngine.brushRadius}`;
-                    }
-                    return 'Invalid block ID';
-                }
-                return 'Usage: //brush <blockId> [radius]';
-            }
-
-            if (cmd === '//schem' && parts.length > 1) {
-                if (parts[1] === 'save' && parts.length > 2) {
-                    const name = parts.slice(2).join(' ');
-                    const region = editEngine.getRegion();
-                    return schematicManager.saveSchematic(name, region);
-                }
-                if (parts[1] === 'load' && parts.length > 2) {
-                    const name = parts.slice(2).join(' ');
-                    const pastePos = new THREE.Vector3(
-                        Math.floor(player.camera.position.x),
-                        Math.floor(player.camera.position.y - player.playerHeight * 0.5) - 1,
-                        Math.floor(player.camera.position.z)
-                    );
-                    return schematicManager.loadSchematic(name, pastePos);
-                }
-                if (parts[1] === 'list') {
-                    const list = schematicManager.listSchematics();
-                    return list.length > 0 ? list.join(', ') : 'No schematics';
-                }
-                if (parts[1] === 'export' && parts.length > 2) {
-                    const name = parts.slice(2).join(' ');
-                    return schematicManager.exportSchematic(name);
-                }
-                return 'Usage: //schem [save|load|list|export] [name]';
-            }
-
-            return 'Unknown command';
-        }
-
-        const commandInput = document.getElementById('command-input');
-        commandInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                const input = commandInput.value.trim();
-                if (input) {
-                    const result = parseCommand(input);
-                    feedbackMsg(result);
-                    commandInput.value = '';
-                    commandInput.blur();
-                }
-            }
-            if (e.key === 'Escape') {
-                commandInput.value = '';
-                commandInput.blur();
-            }
-        });
-
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 't' || e.key === 'T') {
-                if (document.activeElement !== commandInput) {
-                    e.preventDefault();
-                    commandInput.style.display = commandInput.style.display === 'none' ? 'block' : 'none';
-                    if (commandInput.style.display !== 'none') commandInput.focus();
-                }
-            }
-            if (e.key === 'm' || e.key === 'M') {
-                document.getElementById('schematic-panel').classList.toggle('active');
-            }
-        });
-
-        // Right-click brush
-        document.addEventListener('mousedown', (e) => {
-            if (e.button === 2 && editEngine.brushMode && player.isPointerLocked) {
-                e.preventDefault();
-                const raycast = player.getTargetedBlock();
-                if (raycast) {
-                    const blocks = editEngine.brushSphere(
-                        raycast.blockPos.x,
-                        raycast.blockPos.y,
-                        raycast.blockPos.z,
-                        editEngine.brushBlockId,
-                        editEngine.brushRadius
-                    );
-                    if (blocks.length > 0) {
-                        editEngine.addHistory('brush', blocks);
-                    }
-                }
-            }
-        });
-
-        // Resize handler
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-
-        // Initialize UI
-        buildBlockBar();
-        updateSchematicPanel();
-
-        // ============================================================================
-        // 9. ANIMATION LOOP & FPS
-        // ============================================================================
-
-        let frameCount = 0;
-        let lastTime = performance.now();
-        let fps = 60;
-
-        function animate() {
-            requestAnimationFrame(animate);
-
-            player.update();
-            updateHUD();
-
-            const now = performance.now();
-            const delta = now - lastTime;
-
-            frameCount++;
-            if (delta >= 1000) {
-                fps = Math.round((frameCount * 1000) / delta);
-                document.getElementById('fps-counter').textContent = `FPS: ${fps}`;
-                frameCount = 0;
-                lastTime = now;
-            }
-
-            // Update highlight
-            const targeted = player.getTargetedBlock();
-            if (targeted) {
-                const pos = targeted.blockPos;
-                const size = 1.02;
-                if (!window.highlightBox) {
-                    const geo = new THREE.BoxGeometry(size, size, size);
-                    const mat = new THREE.LineBasicMaterial({ color: 0xffffff });
-                    const edges = new THREE.EdgesGeometry(geo);
-                    window.highlightBox = new THREE.LineSegments(edges, mat);
-                    scene.add(window.highlightBox);
-                }
-                window.highlightBox.position.set(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5);
-            }
-
-            renderer.render(scene, camera);
-        }
-
-        animate();
-    </script>
+        bright=Math.min(1, bright+emissive); // glowing blocks ignore shadow
+        bucket.col.push(bright,bright,bright);
+      }
+      bucket.idx.push(start,start+1,start+2, start+2,start+1,start+3);
+      bucket.n+=4;
+    }
+  }
+  const out={};
+  for(const [name,b] of Object.entries(buckets)){
+    if(!b.idx.length) continue;
+    const g=new THREE_.BufferGeometry();
+    g.setAttribute('position',new THREE_.Float32BufferAttribute(b.pos,3));
+    g.setAttribute('normal',new THREE_.Float32BufferAttribute(b.norm,3));
+    g.setAttribute('color',new THREE_.Float32BufferAttribute(b.col,3));
+    g.setAttribute('uv',new THREE_.Float32BufferAttribute(b.uv,2));
+    g.setIndex(b.idx);
+    const mat = name==='leaves'?matLeaves : name==='glass'?matGlass : name==='water'?matWater : matOpaque;
+    const mesh=new THREE_.Mesh(g,mat);
+    if(name==='opaque'||name==='leaves'){ mesh.castShadow=true; mesh.receiveShadow=true; }
+    else mesh.receiveShadow=true;
+    chunkGroup.add(mesh); out[name]=mesh;
+  }
+  chunkMeshes.set(ck,out);
+}
+function flushDirty(){
+  if(!dirtyChunks.size) return;
+  dirtyChunks.forEach(buildChunk);
+  dirtyChunks.clear();
+}
+function rebuildAll(){
+  chunkMeshes.forEach((m)=>{ ['opaque','glass','water','leaves'].forEach(k=>{ if(m[k]){chunkGroup.remove(m[k]); m[k].geometry.dispose();}});});
+  chunkMeshes.clear();
+  chunkBlocks.forEach((s,ck)=>dirtyChunks.add(ck));
+  flushDirty();
+}
+
+/* ---------- terrain generation ----------------------------------------- */
+function hash(x,z){ let h=x*374761393+z*668265263; h=(h^(h>>13))*1274126177; return ((h^(h>>16))>>>0)/4294967295; }
+function smoothNoise(x,z){
+  const x0=Math.floor(x),z0=Math.floor(z),fx=x-x0,fz=z-z0;
+  const a=hash(x0,z0),b=hash(x0+1,z0),c=hash(x0,z0+1),d=hash(x0+1,z0+1);
+  const sx=fx*fx*(3-2*fx), sz=fz*fz*(3-2*fz);
+  return (a*(1-sx)+b*sx)*(1-sz)+(c*(1-sx)+d*sx)*sz;
+}
+function genTerrain(half=40){
+  world.clear(); chunkBlocks.clear();
+  const water=22;
+  for(let x=-half;x<=half;x++)for(let z=-half;z<=half;z++){
+    let h = 20 + Math.floor(smoothNoise(x*0.06,z*0.06)*10 + smoothNoise(x*0.15,z*0.15)*4);
+    for(let y=WORLD_MIN_Y;y<=h;y++){
+      let id;
+      if(y===h){ id = h>=30?13 : h<=water+1?8 : 1; }       // snow / sand / grass top
+      else if(y> h-4) id=2;                                  // dirt
+      else id=3;                                             // stone
+      setBlock(x,y,z,id,true);
+    }
+    // water fill in low spots
+    if(h<water){ for(let y=h+1;y<=water;y++) setBlock(x,y,z,10,true); }
+    // bedrock floor
+    setBlock(x,WORLD_MIN_Y,z,14,true);
+  }
+  // trees
+  for(let i=0;i<60;i++){
+    const x=Math.floor((Math.random()*2-1)*half*0.85), z=Math.floor((Math.random()*2-1)*half*0.85);
+    let gy=null;
+    for(let y=40;y>WORLD_MIN_Y;y--){ if(getBlock(x,y,z)===1){gy=y;break;} }
+    if(gy===null) continue;
+    const th=4+Math.floor(Math.random()*2);
+    for(let t=1;t<=th;t++) setBlock(x,gy+t,z,6,true);
+    for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=0;dy<=2;dy++){
+      if(Math.abs(dx)+Math.abs(dz)+dy>3+ (dy<2?1:0)) continue;
+      const lx=x+dx,ly=gy+th+dy-1,lz=z+dz;
+      if(getBlock(lx,ly,lz)===0) setBlock(lx,ly,lz,7,true);
+    }
+  }
+  chunkBlocks.forEach((s,ck)=>dirtyChunks.add(ck));
+}
+
+/* ---------- player & controls ------------------------------------------ */
+const player={ pos:new THREE_.Vector3(4,30,12), yaw:0, pitch:0, vel:new THREE_.Vector3(), onGround:false };
+let FLY=true, SPEED=12;
+const keys={};
+const EYE=1.62, PW=0.6, PH=1.8; // player box
+
+function lookDir(){
+  return new THREE_.Vector3(
+    Math.sin(player.yaw)*Math.cos(player.pitch),
+    Math.sin(player.pitch),
+    Math.cos(player.yaw)*Math.cos(player.pitch)
+  ).normalize();
+}
+function solidAt(x,y,z){ const id=getBlock(Math.floor(x),Math.floor(y),Math.floor(z)); return id!==0 && BLOCKS[id].cls!=='water'; }
+function boxCollides(p){
+  const minx=Math.floor(p.x-PW/2),maxx=Math.floor(p.x+PW/2);
+  const miny=Math.floor(p.y),maxy=Math.floor(p.y+PH);
+  const minz=Math.floor(p.z-PW/2),maxz=Math.floor(p.z+PW/2);
+  for(let x=minx;x<=maxx;x++)for(let y=miny;y<=maxy;y++)for(let z=minz;z<=maxz;z++){
+    const id=getBlock(x,y,z); if(id!==0 && BLOCKS[id].cls!=='water') return true;
+  }
+  return false;
+}
+function updatePlayer(dt){
+  const dir=new THREE_.Vector3();
+  const fwd=new THREE_.Vector3(Math.sin(player.yaw),0,Math.cos(player.yaw));
+  const right=new THREE_.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));
+  if(keys['w'])dir.add(fwd); if(keys['s'])dir.sub(fwd);
+  if(keys['d'])dir.add(right); if(keys['a'])dir.sub(right);
+  let spd=SPEED*(keys['control']?2.2:1);
+
+  if(FLY){
+    dir.normalize().multiplyScalar(spd*dt);
+    let up=0; if(keys[' '])up+=spd*dt; if(keys['shift'])up-=spd*dt;
+    player.pos.x+=dir.x; player.pos.z+=dir.z; player.pos.y+=up;
+  } else {
+    dir.normalize().multiplyScalar(spd*0.55);
+    // gravity
+    player.vel.y-=24*dt; if(player.vel.y<-40)player.vel.y=-40;
+    const move=new THREE_.Vector3(dir.x*dt, player.vel.y*dt, dir.z*dt);
+    // axis-separated collision against block grid (feet at pos.y)
+    const tryAxis=(ax)=>{
+      const p=player.pos.clone();
+      if(ax==='x')p.x+=move.x; if(ax==='y')p.y+=move.y; if(ax==='z')p.z+=move.z;
+      if(!boxCollides(p)){ player.pos.copy(p); return false; }
+      if(ax==='y'){ if(move.y<0)player.onGround=true; player.vel.y=0; }
+      return true;
+    };
+    player.onGround=false;
+    tryAxis('x'); tryAxis('z'); tryAxis('y');
+    if(keys[' ']&&player.onGround){ player.vel.y=8.4; player.onGround=false; }
+  }
+  // clamp to world height
+  player.pos.y=Math.max(WORLD_MIN_Y+1,Math.min(WORLD_MAX_Y, player.pos.y));
+
+  camera.position.set(player.pos.x, player.pos.y+(FLY?0:EYE), player.pos.z);
+  const ld=lookDir();
+  camera.lookAt(camera.position.x+ld.x, camera.position.y+ld.y, camera.position.z+ld.z);
+
+  // sun + clouds + shadow cam follow
+  sun.position.set(player.pos.x+60, 110, player.pos.z+40);
+  sun.target.position.set(player.pos.x, player.pos.y, player.pos.z);
+  if(cloudMesh){ cloudMesh.position.x=player.pos.x; cloudMesh.position.z=player.pos.z; cloudMesh.material.map.offset.x = (performance.now()*0.000004)%1; }
+}
+
+/* ---------- voxel raycast (DDA) ---------------------------------------- */
+function raycastVoxel(maxD=7){
+  const o=camera.position, d=lookDir();
+  let x=Math.floor(o.x),y=Math.floor(o.y),z=Math.floor(o.z);
+  const stepX=Math.sign(d.x),stepY=Math.sign(d.y),stepZ=Math.sign(d.z);
+  const tDX=Math.abs(1/d.x),tDY=Math.abs(1/d.y),tDZ=Math.abs(1/d.z);
+  let tMX=d.x>0?(x+1-o.x)/d.x : d.x<0?(o.x-x)/-d.x : Infinity;
+  let tMY=d.y>0?(y+1-o.y)/d.y : d.y<0?(o.y-y)/-d.y : Infinity;
+  let tMZ=d.z>0?(z+1-o.z)/d.z : d.z<0?(o.z-z)/-d.z : Infinity;
+  let nx=0,ny=0,nz=0,t=0;
+  for(let i=0;i<128 && t<=maxD;i++){
+    if(getBlock(x,y,z)!==0){ return {x,y,z, nx,ny,nz}; }
+    if(tMX<tMY && tMX<tMZ){ x+=stepX; t=tMX; tMX+=tDX; nx=-stepX;ny=0;nz=0; }
+    else if(tMY<tMZ){ y+=stepY; t=tMY; tMY+=tDY; nx=0;ny=-stepY;nz=0; }
+    else { z+=stepZ; t=tMZ; tMZ+=tDZ; nx=0;ny=0;nz=-stepZ; }
+  }
+  return null;
+}
+
+// highlight box for targeted block
+const hlGeo=new THREE_.BoxGeometry(1.001,1.001,1.001);
+const hlEdges=new THREE_.LineSegments(new THREE_.EdgesGeometry(hlGeo), new THREE_.LineBasicMaterial({color:0x0b0e13,transparent:true,opacity:0.5}));
+hlEdges.visible=false; scene.add(hlEdges);
+let target=null;
+function updateTarget(){
+  target=raycastVoxel();
+  if(target && !ghost.active){ hlEdges.visible=true; hlEdges.position.set(target.x+0.5,target.y+0.5,target.z+0.5); }
+  else hlEdges.visible=false;
+}
+
+/* ---------- hotbar & current block ------------------------------------- */
+let hotbar=[1,3,5,6,9,10,11,12,4]; // grass stone planks log glass water brick glow cobble
+let activeSlot=0;
+function curId(){ return hotbar[activeSlot]; }
+
+function blockIconCanvas(id,size=34){
+  // little isometric-ish preview using the top tile
+  const cv=document.createElement('canvas'); cv.width=cv.height=size;
+  const c=cv.getContext('2d'); c.imageSmoothingEnabled=false;
+  const tiles=BLOCK_TILES[id];
+  // draw side then top for a faux-3d cube
+  const drawTile=(ti,dx,dy,w,h,m)=>{ const sx=(ti%ATLAS_COLS)*TILE, sy=Math.floor(ti/ATLAS_COLS)*TILE;
+    c.globalAlpha=1; c.drawImage(atlasCanvas,sx,sy,TILE,TILE,dx,dy,w,h);
+    if(m<1){ c.fillStyle=`rgba(0,0,0,${1-m})`; c.fillRect(dx,dy,w,h);} };
+  c.clearRect(0,0,size,size);
+  // simple flat preview (cleaner at small size)
+  drawTile(tiles.side, size*0.12, size*0.12, size*0.76, size*0.76, 1);
+  return cv;
+}
+const hotbarEl=document.getElementById('hotbar');
+function renderHotbar(){
+  hotbarEl.innerHTML='';
+  hotbar.forEach((id,i)=>{
+    const d=document.createElement('div'); d.className='slot'+(i===activeSlot?' active':'');
+    d.innerHTML=`<span class="num">${i+1}</span><span class="nm">${BLOCKS[id].name}</span>`;
+    d.appendChild(blockIconCanvas(id));
+    d.onclick=()=>{ activeSlot=i; renderHotbar(); updateHud(); };
+    hotbarEl.appendChild(d);
+  });
+}
+function setActive(i){ activeSlot=(i+hotbar.length)%hotbar.length; renderHotbar(); updateHud(); }
+
+/* ---------- palette modal ---------------------------------------------- */
+const paletteGrid=document.getElementById('paletteGrid');
+BLOCKS.forEach((b,id)=>{ if(!b)return;
+  const cell=document.createElement('div'); cell.className='pcell';
+  cell.innerHTML=`<div></div><div class="pn">${b.name}</div>`;
+  cell.firstChild.appendChild(blockIconCanvas(id,40));
+  cell.onclick=()=>{ hotbar[activeSlot]=id; renderHotbar(); updateHud(); closeModal('mPalette'); toast(b.name+' → slot '+(activeSlot+1)); };
+  paletteGrid.appendChild(cell);
+});
+
+/* ---------- WorldEdit selection + history ------------------------------ */
+let pos1=null,pos2=null;
+const selBox=new THREE_.LineSegments(new THREE_.EdgesGeometry(new THREE_.BoxGeometry(1,1,1)),
+  new THREE_.LineBasicMaterial({color:0x62d0ff}));
+selBox.visible=false; scene.add(selBox);
+function updateSelBox(){
+  if(pos1&&pos2){
+    const a=pos1,b=pos2;
+    const minx=Math.min(a.x,b.x),maxx=Math.max(a.x,b.x)+1;
+    const miny=Math.min(a.y,b.y),maxy=Math.max(a.y,b.y)+1;
+    const minz=Math.min(a.z,b.z),maxz=Math.max(a.z,b.z)+1;
+    selBox.visible=true;
+    selBox.scale.set(maxx-minx,maxy-miny,maxz-minz);
+    selBox.position.set((minx+maxx)/2,(miny+maxy)/2,(minz+maxz)/2);
+    const dx=maxx-minx,dy=maxy-miny,dz=maxz-minz;
+    document.getElementById('selInfo').textContent=`sel ${dx}×${dy}×${dz} = ${dx*dy*dz} blocks`;
+  } else { selBox.visible=false; document.getElementById('selInfo').textContent=''; }
+}
+function selBounds(){
+  if(!pos1||!pos2) return null;
+  return { minx:Math.min(pos1.x,pos2.x),maxx:Math.max(pos1.x,pos2.x),
+           miny:Math.min(pos1.y,pos2.y),maxy:Math.max(pos1.y,pos2.y),
+           minz:Math.min(pos1.z,pos2.z),maxz:Math.max(pos1.z,pos2.z) };
+}
+
+let history=[],redoStack=[]; const HIST_MAX=40;
+function beginEdit(){ return {changes:[]}; }
+function recordSet(edit,x,y,z,id){
+  const old=getBlock(x,y,z);
+  if(old===id) return;
+  edit.changes.push([x,y,z,old]);
+  setBlock(x,y,z,id);
+}
+function commitEdit(edit){
+  if(!edit.changes.length) return 0;
+  history.push(edit); if(history.length>HIST_MAX)history.shift();
+  redoStack.length=0;
+  return edit.changes.length;
+}
+function undo(){
+  const e=history.pop(); if(!e){ log('nothing to undo','bad'); return; }
+  const redo={changes:[]};
+  for(let i=e.changes.length-1;i>=0;i--){ const [x,y,z,old]=e.changes[i]; redo.changes.push([x,y,z,getBlock(x,y,z)]); setBlock(x,y,z,old); }
+  redoStack.push(redo); log('undid '+e.changes.length+' blocks','ok');
+}
+function redo(){
+  const e=redoStack.pop(); if(!e){ log('nothing to redo','bad'); return; }
+  const back={changes:[]};
+  for(const [x,y,z,id] of e.changes){ back.changes.push([x,y,z,getBlock(x,y,z)]); setBlock(x,y,z,id); }
+  history.push(back); log('redid '+e.changes.length+' blocks','ok');
+}
+
+/* ---------- console / commands ----------------------------------------- */
+const logEl=document.getElementById('log');
+function log(msg,cls){ const d=document.createElement('div'); if(cls)d.className='l-'+cls; d.textContent=msg; logEl.appendChild(d); logEl.scrollTop=logEl.scrollHeight; }
+function resolveBlock(name){
+  if(name==null) return null;
+  name=name.toLowerCase();
+  if(name in NAME2ID) return NAME2ID[name];
+  // numeric id
+  const n=parseInt(name,10); if(!isNaN(n)&&BLOCKS[n]!==undefined) return n;
+  return null;
+}
+function feetPos(){ return {x:Math.floor(player.pos.x),y:Math.floor(player.pos.y),z:Math.floor(player.pos.z)}; }
+
+function cmd_fill(id, predicate){
+  const b=selBounds(); if(!b){ log('make a selection first (//pos1 //pos2)','bad'); return; }
+  const e=beginEdit();
+  for(let x=b.minx;x<=b.maxx;x++)for(let y=b.miny;y<=b.maxy;y++)for(let z=b.minz;z<=b.maxz;z++){
+    if(predicate && !predicate(x,y,z,b)) continue;
+    recordSet(e,x,y,z,id);
+  }
+  const n=commitEdit(e); log('changed '+n+' blocks','ok');
+}
+function runCommand(raw){
+  const line=raw.trim(); if(!line) return;
+  log('> '+line,'cmd');
+  const slash=line.replace(/^\/+/,''); const parts=slash.split(/\s+/);
+  const c=parts[0].toLowerCase();
+  const tp=feetPos();
+  switch(c){
+    case 'help': openModal('mHelp'); break;
+    case 'pos1': pos1=target?{x:target.x,y:target.y,z:target.z}:{...tp}; updateSelBox(); log('pos1 set','info'); break;
+    case 'pos2': pos2=target?{x:target.x,y:target.y,z:target.z}:{...tp}; updateSelBox(); log('pos2 set','info'); break;
+    case 'clear': pos1=pos2=null; updateSelBox(); log('selection cleared','info'); break;
+    case 'set': case 'fill': { const id=resolveBlock(parts[1]); if(id===null){log('unknown block: '+parts[1],'bad');break;} cmd_fill(id); break; }
+    case 'replace': { const from=resolveBlock(parts[1]), to=resolveBlock(parts[2]);
+      if(from===null||to===null){log('usage: //replace <from> <to>','bad');break;}
+      cmd_fill(to,(x,y,z)=>getBlock(x,y,z)===from); break; }
+    case 'walls': { const id=resolveBlock(parts[1]); if(id===null){log('unknown block','bad');break;}
+      cmd_fill(id,(x,y,z,b)=> x===b.minx||x===b.maxx||z===b.minz||z===b.maxz ); break; }
+    case 'faces': { const id=resolveBlock(parts[1]); if(id===null){log('unknown block','bad');break;}
+      cmd_fill(id,(x,y,z,b)=> x===b.minx||x===b.maxx||z===b.minz||z===b.maxz||y===b.miny||y===b.maxy ); break; }
+    case 'hollow': { const id=resolveBlock(parts[1]); if(id===null){log('unknown block','bad');break;}
+      cmd_fill(id,(x,y,z,b)=> x===b.minx||x===b.maxx||z===b.minz||z===b.maxz||y===b.miny||y===b.maxy ); break; }
+    case 'sphere': { const id=resolveBlock(parts[1]); const r=parseFloat(parts[2]);
+      if(id===null||isNaN(r)){log('usage: //sphere <block> <r>','bad');break;}
+      const e=beginEdit(); for(let dx=-r;dx<=r;dx++)for(let dy=-r;dy<=r;dy++)for(let dz=-r;dz<=r;dz++){
+        if(dx*dx+dy*dy+dz*dz<=r*r) recordSet(e,tp.x+dx,tp.y+dy,tp.z+dz,id); }
+      log('sphere: '+commitEdit(e)+' blocks','ok'); break; }
+    case 'cyl': { const id=resolveBlock(parts[1]); const r=parseFloat(parts[2]); const h=parseInt(parts[3]||'1',10);
+      if(id===null||isNaN(r)){log('usage: //cyl <block> <r> [h]','bad');break;}
+      const e=beginEdit(); for(let dy=0;dy<h;dy++)for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
+        if(dx*dx+dz*dz<=r*r) recordSet(e,tp.x+dx,tp.y+dy,tp.z+dz,id); }
+      log('cylinder: '+commitEdit(e)+' blocks','ok'); break; }
+    case 'copy': doCopy(); break;
+    case 'paste': if(clipboard) enterGhost(clipboard); else log('nothing copied (//copy first)','bad'); break;
+    case 'stack': { const n=parseInt(parts[1]||'1',10); const dir=(parts[2]||'me').toLowerCase(); doStack(n,dir); break; }
+    case 'move': { const n=parseInt(parts[1]||'1',10); const dir=(parts[2]||'me').toLowerCase(); doMove(n,dir); break; }
+    case 'undo': undo(); break;
+    case 'redo': redo(); break;
+    case 'tp': { const x=+parts[1],y=+parts[2],z=+parts[3]; if([x,y,z].some(isNaN)){log('usage: /tp x y z','bad');break;}
+      player.pos.set(x,y,z); log('teleported','ok'); break; }
+    case 'time': skyMat.uniforms.top.value.set(parts[1]==='night'?0x0a1430:0x4a93e8); log('ok','ok'); break;
+    default: log('unknown command: '+c+'  (try //help)','bad');
+  }
+  updateSelBox();
+}
+
+/* ---------- clipboard / schematics ------------------------------------- */
+let clipboard=null; // {w,h,d, origin:{x,y,z}, cells:[ [dx,dy,dz,id] ]}
+function captureSelection(){
+  const b=selBounds(); if(!b){ log('make a selection first','bad'); return null; }
+  const cells=[];
+  for(let x=b.minx;x<=b.maxx;x++)for(let y=b.miny;y<=b.maxy;y++)for(let z=b.minz;z<=b.maxz;z++){
+    const id=getBlock(x,y,z); if(id) cells.push([x-b.minx,y-b.miny,z-b.minz,id]);
+  }
+  return { w:b.maxx-b.minx+1, h:b.maxy-b.miny+1, d:b.maxz-b.minz+1, cells };
+}
+function doCopy(){
+  const s=captureSelection(); if(!s)return;
+  clipboard=s; log(`copied ${s.cells.length} blocks (${s.w}×${s.h}×${s.d})`,'ok');
+  toast('Copied — //paste to stamp, or save it in Schematics');
+}
+function rotateSchemY(s){ // rotate 90° clockwise about Y: (x,z)->(d-1-z, x)
+  const cells=s.cells.map(([x,y,z,id])=>[s.d-1-z,y,x,id]);
+  return {w:s.d,h:s.h,d:s.w,cells};
+}
+function dirVec(dir){
+  const ld=lookDir();
+  switch(dir){
+    case 'up':return [0,1,0]; case 'down':return [0,-1,0];
+    case 'north':return [0,0,-1]; case 'south':return [0,0,1];
+    case 'east':return [1,0,0]; case 'west':return [-1,0,0];
+    default: // 'me' = facing horizontal
+      return Math.abs(ld.x)>Math.abs(ld.z)?[Math.sign(ld.x),0,0]:[0,0,Math.sign(ld.z)];
+  }
+}
+function doStack(n,dir){
+  const b=selBounds(); if(!b){log('select first','bad');return;}
+  const s=captureSelection(); const [vx,vy,vz]=dirVec(dir);
+  const e=beginEdit();
+  for(let k=1;k<=n;k++){
+    const ox=b.minx+vx*s.w*k, oy=b.miny+vy*s.h*k, oz=b.minz+vz*s.d*k;
+    for(const [dx,dy,dz,id] of s.cells) recordSet(e,ox+dx,oy+dy,oz+dz,id);
+  }
+  log('stacked: '+commitEdit(e)+' blocks','ok');
+}
+function doMove(n,dir){
+  const b=selBounds(); if(!b){log('select first','bad');return;}
+  const s=captureSelection(); const [vx,vy,vz]=dirVec(dir);
+  const e=beginEdit();
+  // clear original
+  for(let x=b.minx;x<=b.maxx;x++)for(let y=b.miny;y<=b.maxy;y++)for(let z=b.minz;z<=b.maxz;z++) recordSet(e,x,y,z,0);
+  for(const [dx,dy,dz,id] of s.cells) recordSet(e,b.minx+vx*n+dx,b.miny+vy*n+dy,b.minz+vz*n+dz,id);
+  pos1={x:b.minx+vx*n,y:b.miny+vy*n,z:b.minz+vz*n};
+  pos2={x:b.maxx+vx*n,y:b.maxy+vy*n,z:b.maxz+vz*n};
+  log('moved: '+commitEdit(e)+' blocks','ok');
+}
+
+/* ---------- schematic GHOST paste mode (Litematica-style) -------------- */
+const ghost={active:false, schem:null, mesh:null, offset:{x:0,y:0,z:0}};
+function buildGhostMesh(s){
+  // translucent instanced cubes
+  const geo=new THREE_.BoxGeometry(1,1,1);
+  const mat=new THREE_.MeshBasicMaterial({color:0x62d0ff,transparent:true,opacity:0.28,depthWrite:false});
+  const inst=new THREE_.InstancedMesh(geo,mat,s.cells.length);
+  const m=new THREE_.Matrix4();
+  s.cells.forEach(([dx,dy,dz],i)=>{ m.makeTranslation(dx+0.5,dy+0.5,dz+0.5); inst.setMatrixAt(i,m); });
+  inst.instanceMatrix.needsUpdate=true;
+  // edge outline of bounds
+  const grp=new THREE_.Group(); grp.add(inst);
+  const out=new THREE_.LineSegments(new THREE_.EdgesGeometry(new THREE_.BoxGeometry(s.w,s.h,s.d)), new THREE_.LineBasicMaterial({color:0xffd166}));
+  out.position.set(s.w/2,s.h/2,s.d/2); grp.add(out);
+  return grp;
+}
+function enterGhost(s){
+  if(ghost.active) exitGhost();
+  ghost.active=true; ghost.schem=JSON.parse(JSON.stringify(s));
+  ghost.mesh=buildGhostMesh(ghost.schem); scene.add(ghost.mesh);
+  hlEdges.visible=false;
+  toast('Ghost mode · R rotate · Click/Enter stamp · Esc cancel');
+}
+function exitGhost(){
+  if(ghost.mesh){ scene.remove(ghost.mesh); }
+  ghost.active=false; ghost.schem=null; ghost.mesh=null;
+}
+function updateGhost(){
+  if(!ghost.active||!ghost.mesh) return;
+  // anchor to targeted block (or a few blocks in front if no target)
+  let ax,ay,az;
+  if(target){ ax=target.x; ay=target.y+1; az=target.z; }
+  else { const ld=lookDir(); ax=Math.floor(camera.position.x+ld.x*5); ay=Math.floor(camera.position.y+ld.y*5); az=Math.floor(camera.position.z+ld.z*5); }
+  ghost.offset={x:ax,y:ay,z:az};
+  ghost.mesh.position.set(ax,ay,az);
+}
+function stampGhost(){
+  const s=ghost.schem, o=ghost.offset;
+  const e=beginEdit();
+  for(const [dx,dy,dz,id] of s.cells) recordSet(e,o.x+dx,o.y+dy,o.z+dz,id);
+  log('stamped '+commitEdit(e)+' blocks','ok'); toast('Stamped ✓');
+  exitGhost();
+}
+function rotateGhost(){
+  if(!ghost.active)return;
+  ghost.schem=rotateSchemY(ghost.schem);
+  scene.remove(ghost.mesh); ghost.mesh=buildGhostMesh(ghost.schem); scene.add(ghost.mesh);
+}
+
+/* ---------- persistence (window.storage + JSON) ------------------------ */
+const HAS_STORE = (typeof window!=='undefined' && window.storage && typeof window.storage.set==='function');
+async function storeSet(k,v){ if(HAS_STORE){ try{ await window.storage.set(k,JSON.stringify(v)); return true;}catch(e){} } return false; }
+async function storeGet(k){ if(HAS_STORE){ try{ const r=await window.storage.get(k); return r?JSON.parse(r.value):null; }catch(e){} } return null; }
+async function storeList(prefix){ if(HAS_STORE){ try{ const r=await window.storage.list(prefix); return r?r.keys:[]; }catch(e){} } return []; }
+async function storeDel(k){ if(HAS_STORE){ try{ await window.storage.delete(k);}catch(e){} } }
+
+function serializeWorld(){
+  const arr=[]; world.forEach((id,k)=>{ const [x,y,z]=k.split(',').map(Number); arr.push(x,y,z,id); });
+  return {v:1, data:arr};
+}
+function loadWorldData(obj){
+  world.clear(); chunkBlocks.clear();
+  const a=obj.data;
+  for(let i=0;i<a.length;i+=4) setBlock(a[i],a[i+1],a[i+2],a[i+3],true);
+  rebuildAll();
+}
+function download(name,obj){
+  const blob=new Blob([JSON.stringify(obj)],{type:'application/json'});
+  const u=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=u; a.download=name; a.click(); URL.revokeObjectURL(u);
+}
+
+async function refreshSchemList(){
+  const listEl=document.getElementById('schemList');
+  const keys=await storeList('schem:');
+  if(!keys.length){ listEl.innerHTML='<div style="color:var(--dim);font-size:12px">None yet — make a selection then <span class="kbd">//copy</span> and save it.</div>'; return; }
+  listEl.innerHTML='';
+  for(const k of keys){
+    const s=await storeGet(k); if(!s)continue;
+    const name=k.replace('schem:','');
+    const item=document.createElement('div'); item.className='listitem';
+    item.innerHTML=`<div class="meta"><div class="t">${name}</div><div class="s">${s.w}×${s.h}×${s.d} · ${s.cells.length} blocks</div></div>`;
+    const place=document.createElement('button'); place.className='btn'; place.textContent='Place';
+    place.onclick=()=>{ closeModal('mSchem'); enterGhost(s); requestLock(); };
+    const dl=document.createElement('button'); dl.className='btn alt'; dl.textContent='.json';
+    dl.onclick=()=>download(name+'.litematic.json',s);
+    const del=document.createElement('button'); del.className='btn warn'; del.textContent='✕';
+    del.onclick=async()=>{ await storeDel(k); refreshSchemList(); };
+    item.append(place,dl,del); listEl.appendChild(item);
+  }
+}
+async function saveSchematic(){
+  const s=clipboard||captureSelection();
+  if(!s){ toast('Copy a selection first'); return; }
+  let name=prompt('Schematic name:', 'build_'+Date.now().toString().slice(-5));
+  if(!name) return;
+  if(HAS_STORE){ await storeSet('schem:'+name,s); refreshSchemList(); toast('Saved schematic'); }
+  else { download(name+'.litematic.json',s); toast('Storage unavailable — downloaded .json'); }
+}
+
+/* ---------- UI wiring ---------------------------------------------------*/
+const toastEl=document.getElementById('toast'); let toastT;
+function toast(m){ toastEl.textContent=m; toastEl.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>toastEl.classList.remove('show'),1900); }
+function openModal(id){ document.getElementById(id).classList.add('show'); document.exitPointerLock&&document.exitPointerLock(); if(id==='mSchem')refreshSchemList(); }
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('[data-close]').forEach(x=>x.onclick=()=>x.closest('.modal').classList.remove('show'));
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('mousedown',e=>{ if(e.target===m)m.classList.remove('show'); }));
+
+document.getElementById('btnPalette').onclick=()=>openModal('mPalette');
+document.getElementById('btnSchem').onclick=()=>openModal('mSchem');
+document.getElementById('btnSettings').onclick=()=>openModal('mSettings');
+document.getElementById('btnHelp').onclick=()=>openModal('mHelp');
+document.getElementById('btnConsole').onclick=()=>toggleConsole(true);
+
+// schematic + world buttons
+document.getElementById('worldSave').onclick=async()=>{ const ok=await storeSet('world:current',serializeWorld()); toast(ok?'World saved':'Storage unavailable'); if(!ok)download('voxelforge-world.json',serializeWorld()); };
+document.getElementById('worldLoad').onclick=async()=>{ const w=await storeGet('world:current'); if(w){loadWorldData(w);toast('World loaded');} else toast('No saved world'); };
+document.getElementById('worldExport').onclick=()=>download('voxelforge-world.json',serializeWorld());
+document.getElementById('worldImport').onclick=()=>document.getElementById('worldFile').click();
+document.getElementById('worldFile').onchange=e=>{ const f=e.target.files[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{loadWorldData(JSON.parse(r.result));toast('World imported');}catch(err){toast('Bad file');} }; r.readAsText(f); };
+document.getElementById('worldNew').onclick=()=>{ genTerrain(40); flushDirty(); player.pos.set(4,30,12); toast('New world'); closeModal('mSchem'); };
+document.getElementById('schemImport').onclick=()=>document.getElementById('schemFile').click();
+document.getElementById('schemFile').onchange=e=>{ const f=e.target.files[0]; if(!f)return; const r=new FileReader(); r.onload=async()=>{ try{ const s=JSON.parse(r.result); await storeSet('schem:'+f.name.replace(/\.json$/,''),s); refreshSchemList(); toast('Imported'); }catch(err){toast('Bad file');} }; r.readAsText(f); };
+// also expose a "Save current copy" via the Schematics modal header (double click desc) -> simpler: add button
+(function(){ const d=document.querySelector('#mSchem .desc'); const b=document.createElement('button'); b.className='btn'; b.style.marginTop='8px'; b.textContent='Save copied selection'; b.onclick=saveSchematic; d.after(b); })();
+
+// settings controls
+const sRender=document.getElementById('sRender'),vRender=document.getElementById('vRender');
+const sFov=document.getElementById('sFov'),vFov=document.getElementById('vFov');
+const sSpeed=document.getElementById('sSpeed'),vSpeed=document.getElementById('vSpeed');
+let RENDER_DIST=7;
+function applyRender(){ const d=RENDER_DIST*CS; scene.fog.near=d*0.55; scene.fog.far=d; camera.far=d+200; camera.updateProjectionMatrix(); }
+sRender.value=RENDER_DIST; vRender.textContent=RENDER_DIST;
+sRender.oninput=()=>{ RENDER_DIST=+sRender.value; vRender.textContent=RENDER_DIST; applyRender(); };
+sFov.value=75; vFov.textContent='75°';
+sFov.oninput=()=>{ camera.fov=+sFov.value; vFov.textContent=sFov.value+'°'; camera.updateProjectionMatrix(); };
+sSpeed.value=SPEED; vSpeed.textContent=SPEED;
+sSpeed.oninput=()=>{ SPEED=+sSpeed.value; vSpeed.textContent=SPEED; };
+document.getElementById('sAo').onchange=e=>{ USE_AO=e.target.checked; rebuildAll(); };
+document.getElementById('sShadow').onchange=e=>{ renderer.shadowMap.enabled=e.target.checked; sun.castShadow=e.target.checked; rebuildAll(); };
+document.getElementById('sClouds').onchange=e=>{ if(cloudMesh)cloudMesh.visible=e.target.checked; };
+applyRender();
+
+/* ---------- pointer lock + input --------------------------------------- */
+const canvas=renderer.domElement;
+let locked=false;
+function requestLock(){ canvas.requestPointerLock&&canvas.requestPointerLock(); }
+document.getElementById('playBtn').onclick=()=>{ document.getElementById('startHint').style.display='none'; requestLock(); };
+canvas.addEventListener('click',()=>{ if(!locked && !anyModalOpen() && !consoleOpen) requestLock(); });
+document.addEventListener('pointerlockchange',()=>{ locked=document.pointerLockElement===canvas; if(locked){ const h=document.getElementById('startHint'); if(h)h.style.display='none'; } });
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('mousemove',e=>{
+  if(!locked)return;
+  player.yaw   -= e.movementX*0.0024;
+  player.pitch -= e.movementY*0.0024;
+  const lim=Math.PI/2-0.01; player.pitch=Math.max(-lim,Math.min(lim,player.pitch));
+});
+canvas.addEventListener('mousedown',e=>{
+  if(!locked)return;
+  if(ghost.active){ if(e.button===0) stampGhost(); return; }
+  if(!target)return;
+  if(e.button===0){ // break
+    const e2=beginEdit(); recordSet(e2,target.x,target.y,target.z,0); commitEdit(e2);
+  } else if(e.button===2){ // place
+    const px=target.x+target.nx, py=target.y+target.ny, pz=target.z+target.nz;
+    // don't place inside player
+    const inMe = Math.floor(player.pos.x-PW/2)<=px&&px<=Math.floor(player.pos.x+PW/2)
+              && Math.floor(player.pos.z-PW/2)<=pz&&pz<=Math.floor(player.pos.z+PW/2)
+              && py>=Math.floor(player.pos.y)&&py<=Math.floor(player.pos.y+PH) && !FLY;
+    if(!inMe){ const e2=beginEdit(); recordSet(e2,px,py,pz,curId()); commitEdit(e2); }
+  }
+});
+let consoleOpen=false;
+function toggleConsole(on){
+  consoleOpen=on===undefined?!consoleOpen:on;
+  document.getElementById('console').classList.toggle('show',consoleOpen);
+  document.getElementById('btnConsole').classList.toggle('on',consoleOpen);
+  if(consoleOpen){ document.exitPointerLock&&document.exitPointerLock(); document.getElementById('cmd').focus(); }
+  else document.getElementById('cmd').blur();
+}
+const cmdInput=document.getElementById('cmd');
+cmdInput.addEventListener('keydown',e=>{
+  e.stopPropagation();
+  if(e.key==='Enter'){ runCommand(cmdInput.value); cmdInput.value=''; }
+  else if(e.key==='Escape'){ toggleConsole(false); }
+});
+function anyModalOpen(){ return [...document.querySelectorAll('.modal')].some(m=>m.classList.contains('show')); }
+
+document.addEventListener('keydown',e=>{
+  if(consoleOpen) return;
+  const k=e.key.toLowerCase();
+  keys[k]=true;
+  if(k==='t'){ e.preventDefault(); toggleConsole(true); return; }
+  if(k>='1'&&k<='9'){ setActive(+k-1); }
+  if(k==='b'){ openModal('mPalette'); }
+  if(k==='f'){ FLY=!FLY; if(!FLY)player.vel.set(0,0,0); document.getElementById('modeTag').textContent=FLY?'FLY':'WALK'; toast(FLY?'Fly mode':'Walk mode'); }
+  if(k==='r'&&ghost.active){ rotateGhost(); }
+  if(k==='enter'&&ghost.active){ stampGhost(); }
+  if(k==='escape'){ if(ghost.active){exitGhost();toast('Cancelled');} if(anyModalOpen()) document.querySelectorAll('.modal.show').forEach(m=>m.classList.remove('show')); }
+});
+document.addEventListener('keyup',e=>{ keys[e.key.toLowerCase()]=false; });
+canvas.addEventListener('wheel',e=>{ if(!locked)return; e.preventDefault(); setActive(activeSlot+(e.deltaY>0?1:-1)); },{passive:false});
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+/* ---------- HUD update --------------------------------------------------*/
+const posEl=document.getElementById('pos'),curEl=document.getElementById('curBlock'),fpsEl=document.getElementById('fps');
+function updateHud(){
+  posEl.textContent=`${Math.floor(player.pos.x)} ${Math.floor(player.pos.y)} ${Math.floor(player.pos.z)}`;
+  curEl.textContent=BLOCKS[curId()].name;
+}
+
+/* ---------- boot --------------------------------------------------------*/
+genTerrain(40);
+flushDirty();
+renderHotbar(); updateHud();
+// try auto-load previous world
+(async()=>{ const w=await storeGet('world:current'); if(w){ loadWorldData(w); log('loaded saved world','info'); } })();
+log('Welcome to VoxelForge. Type //help for commands.','info');
+
+/* ---------- main loop ---------------------------------------------------*/
+let last=performance.now(), fpsAcc=0, fpsN=0, fpsTimer=0;
+function loop(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  updatePlayer(dt);
+  updateTarget();
+  updateGhost();
+  flushDirty();
+  renderer.render(scene,camera);
+
+  // hud throttled
+  fpsAcc+=1/dt; fpsN++; fpsTimer+=dt;
+  if(fpsTimer>0.4){ fpsEl.textContent=Math.round(fpsAcc/fpsN); fpsAcc=0;fpsN=0;fpsTimer=0; updateHud(); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
 </body>
 </html>
